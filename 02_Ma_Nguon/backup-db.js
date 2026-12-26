@@ -1,5 +1,5 @@
 /**
- * iEnglish.edu.vn — Script sao lưu toàn bộ dữ liệu Firestore (ienglish-db) về máy Local
+ * Deutsch (deutsch-edu.cloud.run) — Script sao lưu toàn bộ dữ liệu Firestore (deutsch-lms-db) về máy Local
  * Đơn vị: NAHA Software Co.,Ltd
  *
  * Cách chạy trên máy thầy (Windows / macOS / Linux):
@@ -11,7 +11,9 @@
  *      hoặc:
  *        npm run backup
  *
- * Kết quả: Toàn bộ dữ liệu sẽ được lưu thành file JSON trong thư mục ./backups/
+ * Kết quả: Toàn bộ dữ liệu sẽ được lưu thành file JSON trong:
+ *   - Windows (Google Drive Desktop): G:\My Drive\iDeutsch\08_Backup\backups\ (hoặc G:\My Drive\Deutsch\08_Backup\backups\)
+ *   - Các máy khác: ./backups/
  */
 
 import fs from 'node:fs';
@@ -26,7 +28,9 @@ const __dirname = path.dirname(__filename);
 const configPath = path.join(__dirname, 'firebase-applet-config.json');
 const firebaseConfig = fs.existsSync(configPath)
   ? JSON.parse(fs.readFileSync(configPath, 'utf8'))
-  : { projectId: 'formal-shift-44flp', firestoreDatabaseId: 'ienglish-db' };
+  : { projectId: 'formal-shift-44flp', firestoreDatabaseId: 'deutsch-lms-db' };
+
+const DATABASE_ID = firebaseConfig.firestoreDatabaseId || 'deutsch-lms-db';
 
 const COLLECTIONS = [
   'users',
@@ -47,6 +51,21 @@ const COLLECTIONS = [
   'lessonFiles',
 ];
 
+function resolveBackupDir() {
+  if (process.platform === 'win32') {
+    const candidates = [
+      'G:\\My Drive\\iDeutsch\\08_Backup',
+      'G:\\My Drive\\Deutsch\\08_Backup',
+    ];
+    for (const root of candidates) {
+      if (fs.existsSync(root)) {
+        return path.join(root, 'backups');
+      }
+    }
+  }
+  return path.join(__dirname, 'backups');
+}
+
 async function main() {
   const app =
     getApps().length > 0
@@ -55,13 +74,13 @@ async function main() {
           projectId: firebaseConfig.projectId,
         });
 
-  const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  const db = getFirestore(app, DATABASE_ID);
 
-  console.log(`Đang kết nối Firestore [${firebaseConfig.projectId} / ${firebaseConfig.firestoreDatabaseId}]...`);
+  console.log(`Đang kết nối Firestore [${firebaseConfig.projectId} / ${DATABASE_ID}]...`);
 
   const exportPayload = {
     projectId: firebaseConfig.projectId,
-    databaseId: firebaseConfig.firestoreDatabaseId,
+    databaseId: DATABASE_ID,
     exportedAt: new Date().toISOString(),
     counts: {},
     collections: {},
@@ -81,15 +100,13 @@ async function main() {
     console.log(`  - ${colName}: ${rows.length} bản ghi`);
   }
 
-  const driveBackupRoot = 'G:\\My Drive\\iEnglish\\08_Backup';
-  const baseDir = process.platform === 'win32' && fs.existsSync(driveBackupRoot) ? driveBackupRoot : __dirname;
-  const backupDir = path.join(baseDir, 'backups');
+  const backupDir = resolveBackupDir();
   if (!fs.existsSync(backupDir)) {
     fs.mkdirSync(backupDir, { recursive: true });
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const outFile = path.join(backupDir, `ienglish-db-backup-${stamp}.json`);
+  const outFile = path.join(backupDir, `deutsch-lms-db-backup-${stamp}.json`);
   fs.writeFileSync(outFile, JSON.stringify(exportPayload, null, 2), 'utf8');
 
   console.log(`\nHoàn tất! Đã sao lưu tổng cộng ${totalDocs} bản ghi vào:\n  ${outFile}`);

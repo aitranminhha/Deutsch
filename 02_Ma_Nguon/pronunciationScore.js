@@ -1,4 +1,4 @@
-// Shared pronunciation scoring (server-authoritative).
+// Shared German pronunciation scoring (server-authoritative).
 // A TypeScript mirror lives in src/lib/pronunciationScore.ts for instant client preview —
 // keep both implementations in sync.
 
@@ -6,10 +6,18 @@ export function normalizeText(text) {
   return String(text || '')
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
-    .replace(/[^a-z0-9'\s-]/g, ' ')
+    .replace(/[^a-z0-9äöüß'\s-]/g, ' ')
     .replace(/-/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function foldGerman(word) {
+  return String(word || '')
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss');
 }
 
 export function tokenize(text) {
@@ -37,12 +45,21 @@ function levenshtein(a, b) {
   return prev[b.length];
 }
 
-// Words match exactly, or with one small slip for longer words (e.g. "colour" vs "color").
+// Match exact German words, flexible umlaut/ß equivalents (ä/ae, ö/oe, ü/ue, ß/ss),
+// or allow one small slip for longer German words.
 function wordsMatch(target, spoken) {
   if (target === spoken) return true;
-  if (target.replace(/'/g, '') === spoken.replace(/'/g, '')) return true;
-  if (target.length >= 5 && spoken.length >= 4) {
-    return levenshtein(target, spoken) <= 1;
+  const cleanTarget = target.replace(/'/g, '');
+  const cleanSpoken = spoken.replace(/'/g, '');
+  if (cleanTarget === cleanSpoken) return true;
+
+  const foldedTarget = foldGerman(cleanTarget);
+  const foldedSpoken = foldGerman(cleanSpoken);
+  if (foldedTarget === foldedSpoken) return true;
+
+  if (cleanTarget.length >= 5 && cleanSpoken.length >= 4) {
+    if (levenshtein(cleanTarget, cleanSpoken) <= 1) return true;
+    if (levenshtein(foldedTarget, foldedSpoken) <= 1) return true;
   }
   return false;
 }

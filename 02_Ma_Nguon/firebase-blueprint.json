@@ -20,7 +20,7 @@
     },
     "Course": {
       "title": "Course",
-      "description": "Public English training program and tuition details",
+      "description": "Public German training program and tuition details",
       "type": "object",
       "properties": {
         "title": { "type": "string", "maxLength": 160 },
@@ -38,7 +38,7 @@
     },
     "Article": {
       "title": "Article",
-      "description": "Study corner article and English learning guide",
+      "description": "Study corner article and German learning guide",
       "type": "object",
       "properties": {
         "category": { "type": "string", "maxLength": 60 },
@@ -54,7 +54,7 @@
     },
     "ClassRoom": {
       "title": "ClassRoom",
-      "description": "Active class managed by an iEnglish teacher",
+      "description": "Active German class managed by a Deutsch teacher",
       "type": "object",
       "properties": {
         "name": { "type": "string", "maxLength": 140 },
@@ -87,7 +87,7 @@
     },
     "Exam": {
       "title": "Exam",
-      "description": "Timed online English multiple-choice examination",
+      "description": "Timed online German multiple-choice examination",
       "type": "object",
       "properties": {
         "title": { "type": "string", "maxLength": 200 },

@@ -354,14 +354,14 @@ export default function App() {
   const mySubmissions = profile ? submissions.filter((s) => s.ownerId === profile.uid) : [];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800">
+    <div className="min-h-screen bg-zinc-50 text-zinc-800">
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-medium text-white shadow-2xl border border-slate-700 animate-ie-fade max-w-md"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl bg-[#111827] px-5 py-3.5 text-sm font-medium text-white shadow-2xl border border-[#FFCE00]/40 animate-de-fade max-w-md"
         >
           <CheckCircle
-            className={`h-5 w-5 shrink-0 ${toast.type === 'success' ? 'text-teal-400' : 'text-amber-400'}`}
+            className={`h-5 w-5 shrink-0 ${toast.type === 'success' ? 'text-[#FFCE00]' : 'text-[#DD0000]'}`}
           />
           <span>{toast.msg}</span>
         </div>

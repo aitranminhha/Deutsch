@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, RotateCcw, Square, Volume2 } from 'lucide-react';
+import { useLanguage } from '../lib/i18n';
 
 export interface RecordedAudioPayload {
   base64: string;
@@ -15,6 +16,7 @@ interface SpeakingRecorderProps {
 const MAX_SECONDS = 120;
 
 export function SpeakingRecorder({ highlighted = false, onAudioChange }: SpeakingRecorderProps) {
+  const { t } = useLanguage();
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
       timerRef.current = null;
     }
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current.getTracks().forEach((tTrack) => tTrack.stop());
       streamRef.current = null;
     }
   };
@@ -48,7 +50,12 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
   const startRecording = async () => {
     setErrorMsg(null);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setErrorMsg('Trình duyệt hiện tại chưa hỗ trợ ghi âm. Vui lòng dùng Chrome hoặc Edge.');
+      setErrorMsg(
+        t(
+          'Trình duyệt hiện tại chưa hỗ trợ ghi âm. Vui lòng dùng Chrome hoặc Edge.',
+          'Ihr Browser unterstützt keine Audioaufnahme. Bitte verwenden Sie Chrome oder Edge.'
+        )
+      );
       return;
     }
 
@@ -57,7 +64,7 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
       streamRef.current = stream;
 
       const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-      const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const mimeType = preferredTypes.find((mt) => MediaRecorder.isTypeSupported(mt)) || '';
       const recorder = mimeType
         ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 })
         : new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
@@ -80,7 +87,12 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
         const dur = Math.max(1, secondsRef.current);
 
         if (blob.size > 650000) {
-          setErrorMsg('Bản ghi âm hơi lớn. Thầy/bạn vui lòng ghi ngắn gọn hơn (tối đa 2 phút).');
+          setErrorMsg(
+            t(
+              'Bản ghi âm hơi lớn. Thầy/bạn vui lòng ghi ngắn gọn hơn (tối đa 2 phút).',
+              'Die Aufnahme ist zu groß. Bitte maximal 2 Minuten aufnehmen.'
+            )
+          );
           onAudioChange(null);
           return;
         }
@@ -90,7 +102,7 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
           const result = String(reader.result || '');
           const base64 = result.includes(',') ? result.split(',')[1] : '';
           if (!base64) {
-            setErrorMsg('Không thể xử lý tệp ghi âm. Vui lòng thử lại.');
+            setErrorMsg(t('Không thể xử lý tệp ghi âm. Vui lòng thử lại.', 'Aufnahme konnte nicht verarbeitet werden.'));
             return;
           }
           if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -119,7 +131,12 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
     } catch {
       cleanupMedia();
       setRecording(false);
-      setErrorMsg('Không thể truy cập micro. Vui lòng cấp quyền micro trên trình duyệt.');
+      setErrorMsg(
+        t(
+          'Không thể truy cập micro. Vui lòng cấp quyền micro trên trình duyệt.',
+          'Kein Mikrofonzugriff. Bitte erlauben Sie das Mikrofon im Browser.'
+        )
+      );
     }
   };
 
@@ -147,28 +164,36 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
   return (
     <div
       className={`rounded-xl border p-4 space-y-3 ${
-        highlighted
-          ? 'bg-teal-50/70 border-[#0D9488]/50'
-          : 'bg-slate-50 border-slate-200'
+        highlighted ? 'bg-amber-50/70 border-[#F59E0B]/60' : 'bg-zinc-50 border-zinc-200'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-            <Volume2 className="h-4 w-4 text-[#0D9488]" />
-            Ghi âm Speaking trực tiếp {highlighted ? '(Khuyên dùng cho bài Nói)' : '(Tùy chọn)'}
+          <p className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
+            <Volume2 className="h-4 w-4 text-[#DD0000]" />
+            {t(
+              `Ghi âm Sprechen tiếng Đức trực tiếp ${highlighted ? '(Khuyên dùng cho bài Nói)' : '(Tùy chọn)'}`,
+              `Deutsch Sprechen direkt aufnehmen ${highlighted ? '(Empfohlen)' : '(Optional)'}`
+            )}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Tối đa 2 phút (02:00). Giáo viên sẽ nghe trực tiếp giọng nói của bạn để chấm điểm.
+          <p className="text-[11px] text-zinc-500 mt-0.5">
+            {t(
+              'Tối đa 2 phút (02:00). Giáo viên sẽ nghe trực tiếp giọng nói tiếng Đức của bạn để chấm điểm.',
+              'Maximal 2 Minuten (02:00). Ihre Lehrkraft hört Ihre Aufnahme direkt zur Bewertung an.'
+            )}
           </p>
         </div>
-        <span className="text-xs font-mono font-bold text-[#1E3A8A] bg-white px-2.5 py-1 rounded-lg border border-slate-200">
-          {recording ? `Đang ghi ${formatSec(seconds)} / 02:00` : previewUrl ? `Đã ghi ${formatSec(durationSec)}` : '00:00 / 02:00'}
+        <span className="text-xs font-mono font-bold text-[#111827] bg-white px-2.5 py-1 rounded-lg border border-zinc-200">
+          {recording
+            ? `${t('Đang ghi', 'Aufnahme')} ${formatSec(seconds)} / 02:00`
+            : previewUrl
+            ? `${t('Đã ghi', 'Aufgenommen')} ${formatSec(durationSec)}`
+            : '00:00 / 02:00'}
         </span>
       </div>
 
       {errorMsg && (
-        <p className="text-xs text-red-600 font-medium bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+        <p className="text-xs text-red-700 font-medium bg-red-50 border border-red-200 rounded-lg px-3 py-2">
           {errorMsg}
         </p>
       )}
@@ -178,9 +203,9 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
           <button
             type="button"
             onClick={() => void startRecording()}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0D9488] hover:bg-teal-600 text-white font-bold px-4 py-2 text-xs transition cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#DD0000] hover:bg-[#DC2626] text-white font-bold px-4 py-2 text-xs transition cursor-pointer"
           >
-            <Mic className="h-4 w-4" /> Bắt đầu ghi âm
+            <Mic className="h-4 w-4" /> {t('Bắt đầu ghi âm', 'Aufnahme starten')}
           </button>
         )}
 
@@ -188,9 +213,9 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
           <button
             type="button"
             onClick={stopRecording}
-            className="inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2 text-xs transition animate-pulse cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#111827] hover:bg-zinc-800 text-[#FFCE00] font-bold px-4 py-2 text-xs transition animate-pulse cursor-pointer"
           >
-            <Square className="h-3.5 w-3.5 fill-current" /> Dừng ghi âm
+            <Square className="h-3.5 w-3.5 fill-current" /> {t('Dừng ghi âm', 'Aufnahme stoppen')}
           </button>
         )}
 
@@ -200,9 +225,9 @@ export function SpeakingRecorder({ highlighted = false, onAudioChange }: Speakin
             <button
               type="button"
               onClick={resetRecording}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold px-3 py-2 text-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 font-semibold px-3 py-2 text-xs transition cursor-pointer"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Ghi lại
+              <RotateCcw className="h-3.5 w-3.5" /> {t('Ghi lại', 'Neu aufnehmen')}
             </button>
           </>
         )}

@@ -14,9 +14,11 @@ import {
   Users,
   Volume2,
 } from 'lucide-react';
-import { IELogo } from './IELogo';
+import { DeutschLogo } from './DeutschLogo';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { RichTextEditor } from './RichTextEditor';
 import { auth } from '../lib/firebase';
+import { useLanguage } from '../lib/i18n';
 import type { AppView, Assignment, ClassRoom, LessonPlan, Submission, UserProfile } from '../types';
 
 interface TeacherDashboardProps {
@@ -54,6 +56,7 @@ export function TeacherDashboard({
   onSignOut,
   showToast,
 }: TeacherDashboardProps) {
+  const { t } = useLanguage();
   const [tab, setTab] = useState<'grading' | 'create' | 'lessons' | 'classes'>('grading');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'graded'>('all');
   const [scopeFilter, setScopeFilter] = useState<'mine' | 'all'>('all');
@@ -76,8 +79,8 @@ export function TeacherDashboard({
 
   const [newClass, setNewClass] = useState({
     name: '',
-    courseTitle: 'Luyện Thi IELTS 6.5+',
-    schedule: 'Thứ 2 - Thứ 4 • 19:30 - 21:00',
+    courseTitle: 'Tiếng Đức B1–B2 Du học nghề Đức (Ausbildung)',
+    schedule: 'Thứ 2 - Thứ 4 - Thứ 6 • 19:00 - 21:00',
     location: '11 Nguyễn Thái Học, P. Tam Thắng, TP.HCM',
     mode: 'Trực tiếp',
     studentCount: 15,
@@ -204,7 +207,7 @@ export function TeacherDashboard({
         },
         body: JSON.stringify({
           score: numeric,
-          feedback: (draft.feedback || 'Đã hoàn thành tốt bài làm.').trim().slice(0, 2000),
+          feedback: (draft.feedback || 'Sehr gut! Đã hoàn thành tốt bài làm.').trim().slice(0, 2000),
         }),
       });
       const data = await res.json();
@@ -259,7 +262,7 @@ export function TeacherDashboard({
         });
         setQuizQuestions([emptyQuizQuestion()]);
         onExamCreated?.();
-        showToast('Đã xuất bản đề thi trắc nghiệm sang mục Kỳ thi trực tuyến của học viên!');
+        showToast('Đã xuất bản đề thi trắc nghiệm Tiếng Đức sang mục Kỳ thi trực tuyến của học viên!');
         return;
       }
 
@@ -520,16 +523,20 @@ export function TeacherDashboard({
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-slate-100">
-      <aside className="w-full md:w-64 bg-slate-900 text-white flex flex-col shrink-0">
-        <div className="p-5 border-b border-slate-800 flex items-center gap-2.5">
-          <IELogo variant="dark" className="h-9 w-9 rounded-xl shrink-0" />
-          <div className="min-w-0">
-            <span className="font-extrabold text-base leading-none block">
-              iEnglish <span className="text-[#F59E0B]">Teacher</span>
-            </span>
-            <p className="text-[11px] text-slate-400 mt-0.5 truncate">{profile.displayName}</p>
+    <div className="min-h-screen flex flex-col md:flex-row bg-zinc-100">
+      <aside className="w-full md:w-64 bg-[#18181B] text-white flex flex-col shrink-0">
+        <div className="h-1 w-full de-flag-bar" />
+        <div className="p-5 border-b border-zinc-800 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <DeutschLogo variant="dark" className="h-9 w-9 rounded-xl shrink-0" />
+            <div className="min-w-0">
+              <span className="font-extrabold text-base leading-none block">
+                Deutsch <span className="text-[#FFCE00]">Teacher</span>
+              </span>
+              <p className="text-[11px] text-zinc-400 mt-0.5 truncate">{profile.displayName}</p>
+            </div>
           </div>
+          <LanguageSwitcher variant="dark" compact />
         </div>
 
         <nav className="p-3 space-y-1 flex-1">
@@ -537,14 +544,14 @@ export function TeacherDashboard({
             type="button"
             onClick={() => setTab('grading')}
             className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
-              tab === 'grading' ? 'bg-white text-slate-900' : 'text-slate-300 hover:bg-slate-800'
+              tab === 'grading' ? 'bg-[#DD0000] text-white' : 'text-zinc-300 hover:bg-zinc-800'
             }`}
           >
             <span className="flex items-center gap-3">
-              <Edit3 className="h-4 w-4" /> Chấm bài
+              <Edit3 className={`h-4 w-4 ${tab === 'grading' ? 'text-[#FFCE00]' : ''}`} /> {t('Chấm bài', 'Bewerten')}
             </span>
             {pendingCount > 0 && (
-              <span className="rounded-full bg-[#F59E0B] text-slate-900 px-2 py-0.5 text-xs font-extrabold">
+              <span className="rounded-full bg-[#FFCE00] text-[#111827] px-2 py-0.5 text-xs font-extrabold">
                 {pendingCount}
               </span>
             )}
@@ -553,80 +560,86 @@ export function TeacherDashboard({
             type="button"
             onClick={() => setTab('create')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
-              tab === 'create' ? 'bg-white text-slate-900' : 'text-slate-300 hover:bg-slate-800'
+              tab === 'create' ? 'bg-[#DD0000] text-white' : 'text-zinc-300 hover:bg-zinc-800'
             }`}
           >
-            <Plus className="h-4 w-4" /> Soạn bài &amp; Tổ chức thi
+            <Plus className={`h-4 w-4 ${tab === 'create' ? 'text-[#FFCE00]' : ''}`} />{' '}
+            {t('Soạn bài & Tổ chức thi', 'Aufgaben & Tests')}
           </button>
           <button
             type="button"
             onClick={() => setTab('lessons')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
-              tab === 'lessons' ? 'bg-white text-slate-900' : 'text-slate-300 hover:bg-slate-800'
+              tab === 'lessons' ? 'bg-[#DD0000] text-white' : 'text-zinc-300 hover:bg-zinc-800'
             }`}
           >
-            <FileText className="h-4 w-4" /> Soạn giáo án
+            <FileText className={`h-4 w-4 ${tab === 'lessons' ? 'text-[#FFCE00]' : ''}`} />{' '}
+            {t('Soạn giáo án', 'Unterrichtsplanung')}
           </button>
           <button
             type="button"
             onClick={() => setTab('classes')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
-              tab === 'classes' ? 'bg-white text-slate-900' : 'text-slate-300 hover:bg-slate-800'
+              tab === 'classes' ? 'bg-[#DD0000] text-white' : 'text-zinc-300 hover:bg-zinc-800'
             }`}
           >
-            <Users className="h-4 w-4" /> Quản lý lớp học
+            <Users className={`h-4 w-4 ${tab === 'classes' ? 'text-[#FFCE00]' : ''}`} />{' '}
+            {t('Quản lý lớp học', 'Kurse verwalten')}
           </button>
         </nav>
 
-        <div className="p-3 border-t border-slate-800 space-y-1.5">
+        <div className="p-3 border-t border-zinc-800 space-y-1.5">
           <button
             type="button"
             onClick={() => onSwitchView('lms-student')}
-            className="w-full flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+            className="w-full flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
           >
-            <GraduationCap className="h-4 w-4" /> Xem giao diện Học viên
+            <GraduationCap className="h-4 w-4" /> {t('Xem giao diện Học viên', 'Lernenden-Ansicht')}
           </button>
           {profile.role === 'ADMIN' && (
             <button
               type="button"
               onClick={() => onSwitchView('lms-admin')}
-              className="w-full flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-amber-300 hover:bg-slate-800 transition cursor-pointer"
+              className="w-full flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-[#FFCE00] hover:bg-zinc-800 transition cursor-pointer"
             >
-              <ShieldCheck className="h-4 w-4" /> Chuyển sang Cổng Quản trị
+              <ShieldCheck className="h-4 w-4" /> {t('Chuyển sang Cổng Quản trị', 'Zum Admin-Portal')}
             </button>
           )}
           <button
             type="button"
             onClick={() => onSwitchView('public')}
-            className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0D9488] hover:bg-teal-600 text-white transition cursor-pointer"
+            className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#FFCE00] hover:bg-amber-400 text-[#111827] transition cursor-pointer"
           >
-            <BookOpen className="h-4 w-4" /> Quay lại Trang chủ
+            <BookOpen className="h-4 w-4" /> {t('Quay lại Trang chủ', 'Zur Startseite')}
           </button>
           <button
             type="button"
             onClick={onSignOut}
-            className="w-full flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:bg-slate-800 transition cursor-pointer"
+            className="w-full flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition cursor-pointer"
           >
-            <LogOut className="h-4 w-4" /> Đăng xuất
+            <LogOut className="h-4 w-4" /> {t('Đăng xuất', 'Abmelden')}
           </button>
         </div>
       </aside>
 
       <main className="flex-1 p-5 sm:p-8 overflow-y-auto">
         {tab === 'grading' && (
-          <div className="max-w-4xl mx-auto space-y-5 animate-ie-fade">
+          <div className="max-w-4xl mx-auto space-y-5 animate-de-fade">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900">Chấm bài Tự luận &amp; Speaking</h1>
-                <p className="text-sm text-slate-500">
-                  Hiện có <strong>{pendingCount}</strong> bài nộp đang chờ chấm điểm.
+                <h1 className="text-2xl font-extrabold text-[#111827]">
+                  {t('Chấm bài Tự luận (Schreiben) & Nói (Sprechen)', 'Schreiben & Sprechen bewerten')}
+                </h1>
+                <p className="text-sm text-zinc-500">
+                  {t('Hiện có', 'Aktuell')} <strong>{pendingCount}</strong>{' '}
+                  {t('bài nộp đang chờ chấm điểm.', 'offene Abgaben.')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-full p-1">
+                <div className="flex items-center gap-1.5 bg-white border border-zinc-200 rounded-full p-1">
                   {[
-                    { id: 'mine', label: 'Lớp tôi phụ trách' },
-                    { id: 'all', label: 'Mọi lớp' },
+                    { id: 'mine', label: t('Lớp tôi phụ trách', 'Meine Kurse') },
+                    { id: 'all', label: t('Mọi lớp', 'Alle Kurse') },
                   ].map((sc) => (
                     <button
                       key={sc.id}
@@ -634,20 +647,20 @@ export function TeacherDashboard({
                       onClick={() => setScopeFilter(sc.id as typeof scopeFilter)}
                       className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
                         scopeFilter === sc.id
-                          ? 'bg-[#0D9488] text-white'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-[#DD0000] text-white'
+                          : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
                       {sc.label}
                     </button>
                   ))}
                 </div>
-                <div className="h-5 w-px bg-slate-300 hidden sm:block" />
-                <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-full p-1">
+                <div className="h-5 w-px bg-zinc-300 hidden sm:block" />
+                <div className="flex items-center gap-1.5 bg-white border border-zinc-200 rounded-full p-1">
                   {[
-                    { id: 'all', label: 'Tất cả' },
-                    { id: 'pending', label: `Chờ chấm (${pendingCount})` },
-                    { id: 'graded', label: 'Đã chấm' },
+                    { id: 'all', label: t('Tất cả', 'Alle') },
+                    { id: 'pending', label: `${t('Chờ chấm', 'Offen')} (${pendingCount})` },
+                    { id: 'graded', label: t('Đã chấm', 'Bewertet') },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -655,8 +668,8 @@ export function TeacherDashboard({
                       onClick={() => setStatusFilter(f.id as typeof statusFilter)}
                       className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
                         statusFilter === f.id
-                          ? 'bg-[#1E3A8A] text-white'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-[#111827] text-[#FFCE00]'
+                          : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
                       {f.label}
@@ -670,33 +683,33 @@ export function TeacherDashboard({
               {visibleSubmissions.map((sub) => {
                 const isAllowedToGrade = canGradeSubmission(sub);
                 return (
-                  <div key={sub.id} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                  <div key={sub.id} className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-bold text-slate-900 text-lg">{sub.studentName}</h3>
-                        <p className="text-sm text-[#1E3A8A] font-semibold">{sub.assignmentTitle}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Nộp lúc: {new Date(sub.submittedAt).toLocaleString('vi-VN')}
+                        <h3 className="font-bold text-zinc-900 text-lg">{sub.studentName}</h3>
+                        <p className="text-sm text-[#DD0000] font-semibold">{sub.assignmentTitle}</p>
+                        <p className="text-xs text-zinc-400 mt-0.5">
+                          {t('Nộp lúc', 'Eingereicht')}: {new Date(sub.submittedAt).toLocaleString('vi-VN')}
                         </p>
                       </div>
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-bold ${
                           sub.status === 'graded'
-                            ? 'bg-teal-100 text-teal-800'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-900'
                         }`}
                       >
-                        {sub.status === 'graded' ? `Đã chấm (${sub.score}/10)` : 'Chờ chấm'}
+                        {sub.status === 'graded' ? `${t('Đã chấm', 'Bewertet')} (${sub.score}/10)` : t('Chờ chấm', 'Offen')}
                       </span>
                     </div>
 
-                    <div className="bg-slate-50 rounded-xl p-4 text-sm text-slate-700 border border-slate-200 leading-relaxed whitespace-pre-line">
-                      “{sub.content}”
+                    <div className="bg-zinc-50 rounded-xl p-4 text-sm text-zinc-700 border border-zinc-200 leading-relaxed whitespace-pre-line">
+                      „{sub.content}“
                     </div>
 
                     {sub.hasAudio && (
-                      <div className="flex flex-wrap items-center gap-3 bg-teal-50/70 border border-teal-200 rounded-xl p-3">
-                        <Volume2 className="h-4 w-4 text-[#0D9488] shrink-0" />
+                      <div className="flex flex-wrap items-center gap-3 bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                        <Volume2 className="h-4 w-4 text-[#DD0000] shrink-0" />
                         {audioUrls[sub.id] ? (
                           <audio controls src={audioUrls[sub.id]} className="h-9 max-w-sm" />
                         ) : (
@@ -704,11 +717,11 @@ export function TeacherDashboard({
                             type="button"
                             disabled={loadingAudioId === sub.id}
                             onClick={() => void handleLoadAudio(sub.id)}
-                            className="rounded-lg bg-[#0D9488] hover:bg-teal-600 disabled:opacity-60 text-white font-bold px-3.5 py-1.5 text-xs cursor-pointer"
+                            className="rounded-lg bg-[#DD0000] hover:bg-[#DC2626] disabled:opacity-60 text-white font-bold px-3.5 py-1.5 text-xs cursor-pointer"
                           >
                             {loadingAudioId === sub.id
-                              ? 'Đang tải bản ghi...'
-                              : `Nghe bản ghi Speaking (${sub.audioDurationSec || 0}s)`}
+                              ? t('Đang tải bản ghi...', 'Wird geladen...')
+                              : `${t('Nghe bản ghi Sprechen', 'Sprechen-Audio anhören')} (${sub.audioDurationSec || 0}s)`}
                           </button>
                         )}
                       </div>
@@ -723,7 +736,7 @@ export function TeacherDashboard({
                             max="10"
                             step="0.5"
                             disabled={!isAllowedToGrade}
-                            placeholder="Điểm (0-10)"
+                            placeholder={t('Điểm (0-10)', 'Note (0-10)')}
                             value={gradeDrafts[sub.id]?.score || ''}
                             onChange={(e) =>
                               setGradeDrafts({
@@ -731,12 +744,12 @@ export function TeacherDashboard({
                                 [sub.id]: { ...gradeDrafts[sub.id], score: e.target.value },
                               })
                             }
-                            className="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#0D9488] disabled:bg-slate-100"
+                            className="rounded-xl border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-[#DD0000] disabled:bg-zinc-100"
                           />
                           <input
                             type="text"
                             disabled={!isAllowedToGrade}
-                            placeholder="Nhập nhận xét chi tiết cho học viên..."
+                            placeholder={t('Nhập nhận xét chi tiết cho học viên...', 'Detailliertes Feedback eingeben...')}
                             value={gradeDrafts[sub.id]?.feedback || ''}
                             onChange={(e) =>
                               setGradeDrafts({
@@ -744,28 +757,34 @@ export function TeacherDashboard({
                                 [sub.id]: { ...gradeDrafts[sub.id], feedback: e.target.value },
                               })
                             }
-                            className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#0D9488] disabled:bg-slate-100"
+                            className="sm:col-span-2 rounded-xl border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-[#DD0000] disabled:bg-zinc-100"
                           />
                           <button
                             type="button"
                             disabled={!isAllowedToGrade || savingId === sub.id}
                             onClick={() => void handleSaveGrade(sub)}
-                            className="rounded-xl bg-[#0D9488] hover:bg-teal-600 disabled:opacity-50 text-white font-bold py-2 text-sm transition cursor-pointer"
+                            className="rounded-xl bg-[#DD0000] hover:bg-[#DC2626] disabled:opacity-50 text-white font-bold py-2 text-sm transition cursor-pointer"
                           >
-                            {savingId === sub.id ? 'Đang lưu...' : 'Lưu điểm'}
+                            {savingId === sub.id ? t('Đang lưu...', 'Speichern...') : t('Lưu điểm', 'Note speichern')}
                           </button>
                         </div>
                         {!isAllowedToGrade && (
-                          <p className="text-xs text-amber-700 font-medium">
-                            Chỉ giáo viên phụ trách bài tập mới được chấm bài nộp này.
+                          <p className="text-xs text-amber-800 font-medium">
+                            {t(
+                              'Chỉ giáo viên phụ trách bài tập mới được chấm bài nộp này.',
+                              'Nur die zuständige Lehrkraft oder Admins können diese Abgabe bewerten.'
+                            )}
                           </p>
                         )}
                       </div>
                     ) : (
-                      <div className="text-sm text-slate-600 bg-teal-50/70 border border-teal-100 rounded-xl p-3.5">
-                        <strong className="text-teal-800">Nhận xét đã gửi:</strong> {sub.feedback}
+                      <div className="text-sm text-zinc-600 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5">
+                        <strong className="text-emerald-800">{t('Nhận xét đã gửi:', 'Gesendetes Feedback:')}</strong>{' '}
+                        {sub.feedback}
                         {sub.gradedBy && (
-                          <span className="block text-xs text-slate-400 mt-1">GV chấm: {sub.gradedBy}</span>
+                          <span className="block text-xs text-zinc-400 mt-1">
+                            {t('GV chấm:', 'Bewertet von:')} {sub.gradedBy}
+                          </span>
                         )}
                       </div>
                     )}
@@ -773,8 +792,8 @@ export function TeacherDashboard({
                 );
               })}
               {visibleSubmissions.length === 0 && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-                  Không có bài nộp nào trong mục này.
+                <div className="bg-white rounded-2xl border border-zinc-200 p-8 text-center text-sm text-zinc-500">
+                  {t('Không có bài nộp nào trong mục này.', 'Keine Abgaben in dieser Kategorie.')}
                 </div>
               )}
             </div>
@@ -782,37 +801,39 @@ export function TeacherDashboard({
         )}
 
         {tab === 'create' && (
-          <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-6 animate-ie-fade">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="text-xl font-extrabold text-[#1E3A8A] mb-4">Tạo bài tập / Đề thi mới</h2>
+          <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-6 animate-de-fade">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm">
+              <h2 className="text-xl font-extrabold text-[#111827] mb-4">
+                {t('Tạo bài tập / Đề thi Tiếng Đức mới', 'Neue Deutsch-Aufgabe / Prüfung erstellen')}
+              </h2>
               <form onSubmit={handleCreateAssignment} className="space-y-4">
                 <div>
-                  <label htmlFor="assign-title" className="block text-xs font-bold text-slate-700 mb-1">
-                    Tiêu đề bài tập / đề thi *
+                  <label htmlFor="assign-title" className="block text-xs font-bold text-zinc-700 mb-1">
+                    {t('Tiêu đề bài tập / đề thi *', 'Titel *')}
                   </label>
                   <input
                     id="assign-title"
                     type="text"
                     required
                     maxLength={200}
-                    placeholder="Ví dụ: IELTS Writing Task 2 — Technology in Education"
+                    placeholder="VD: Goethe B1 Schreiben — E-Mail über deine Ausbildung"
                     value={newAssign.title}
                     onChange={(e) => setNewAssign({ ...newAssign, title: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="assign-class" className="block text-xs font-bold text-slate-700 mb-1">
-                    Áp dụng cho lớp học *
+                  <label htmlFor="assign-class" className="block text-xs font-bold text-zinc-700 mb-1">
+                    {t('Áp dụng cho lớp học *', 'Für Kurs *')}
                   </label>
                   <select
                     id="assign-class"
                     value={newAssign.classId}
                     onChange={(e) => setNewAssign({ ...newAssign, classId: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white outline-none"
+                    className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-sm bg-white outline-none"
                   >
-                    <option value="ALL">Tất cả các lớp (Chung)</option>
+                    <option value="ALL">{t('Tất cả các lớp (Chung)', 'Alle Kurse')}</option>
                     {manageableClasses.map((cls) => (
                       <option key={cls.id} value={cls.id}>
                         {cls.name} — {cls.courseTitle}
@@ -823,25 +844,25 @@ export function TeacherDashboard({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="assign-type" className="block text-xs font-bold text-slate-700 mb-1">
-                      Hình thức bài
+                    <label htmlFor="assign-type" className="block text-xs font-bold text-zinc-700 mb-1">
+                      {t('Hình thức bài', 'Aufgabentyp')}
                     </label>
                     <select
                       id="assign-type"
                       value={newAssign.type}
                       onChange={(e) => setNewAssign({ ...newAssign, type: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white outline-none"
+                      className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-sm bg-white outline-none"
                     >
-                      <option value="Bài tập">Bài tập</option>
-                      <option value="Tự luận">Tự luận (Writing)</option>
-                      <option value="Thực hành">Thực hành (Speaking 2p)</option>
+                      <option value="Bài tập">Bài tập (Übung)</option>
+                      <option value="Tự luận">Tự luận (Schreiben)</option>
+                      <option value="Thực hành">Thực hành (Sprechen 2p)</option>
                       <option value="Đề thi trắc nghiệm">Đề thi trắc nghiệm (A/B/C/D)</option>
                     </select>
                   </div>
                   {newAssign.type === 'Đề thi trắc nghiệm' ? (
                     <div>
-                      <label htmlFor="quiz-minutes" className="block text-xs font-bold text-slate-700 mb-1">
-                        Thời gian làm bài (phút)
+                      <label htmlFor="quiz-minutes" className="block text-xs font-bold text-zinc-700 mb-1">
+                        {t('Thời gian làm bài (phút)', 'Prüfungsdauer (Min.)')}
                       </label>
                       <input
                         id="quiz-minutes"
@@ -850,20 +871,20 @@ export function TeacherDashboard({
                         max={180}
                         value={quizMinutes}
                         onChange={(e) => setQuizMinutes(Math.max(1, Number(e.target.value) || 15))}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none"
+                        className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-sm outline-none"
                       />
                     </div>
                   ) : (
                     <div>
-                      <label htmlFor="assign-duration" className="block text-xs font-bold text-slate-700 mb-1">
-                        Thời lượng gợi ý
+                      <label htmlFor="assign-duration" className="block text-xs font-bold text-zinc-700 mb-1">
+                        {t('Thời lượng gợi ý', 'Empfohlene Dauer')}
                       </label>
                       <input
                         id="assign-duration"
                         type="text"
                         value={newAssign.duration}
                         onChange={(e) => setNewAssign({ ...newAssign, duration: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none"
+                        className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-sm outline-none"
                       />
                     </div>
                   )}
@@ -871,8 +892,8 @@ export function TeacherDashboard({
 
                 {newAssign.type !== 'Đề thi trắc nghiệm' && (
                   <div>
-                    <label htmlFor="assign-deadline" className="block text-xs font-bold text-slate-700 mb-1">
-                      Hạn nộp *
+                    <label htmlFor="assign-deadline" className="block text-xs font-bold text-zinc-700 mb-1">
+                      {t('Hạn nộp *', 'Abgabefrist *')}
                     </label>
                     <input
                       id="assign-deadline"
@@ -880,16 +901,16 @@ export function TeacherDashboard({
                       required
                       value={newAssign.deadline}
                       onChange={(e) => setNewAssign({ ...newAssign, deadline: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label htmlFor="assign-desc" className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="assign-desc" className="block text-xs font-bold text-zinc-700 mb-1">
                     {newAssign.type === 'Đề thi trắc nghiệm'
-                      ? 'Mô tả ngắn về đề thi'
-                      : 'Nội dung đề bài / Hướng dẫn chi tiết'}
+                      ? t('Mô tả ngắn về đề thi', 'Kurzbeschreibung der Prüfung')
+                      : t('Nội dung đề bài / Hướng dẫn chi tiết', 'Aufgabenstellung / Hinweise')}
                   </label>
                   <textarea
                     id="assign-desc"
@@ -898,52 +919,50 @@ export function TeacherDashboard({
                     placeholder="Nhập đề bài hoặc hướng dẫn chi tiết cho học viên..."
                     value={newAssign.description}
                     onChange={(e) => setNewAssign({ ...newAssign, description: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
 
                 {newAssign.type === 'Đề thi trắc nghiệm' && (
-                  <div className="space-y-3 border-t border-slate-200 pt-4">
+                  <div className="space-y-3 border-t border-zinc-200 pt-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold uppercase text-[#0D9488]">
-                        Soạn câu hỏi trắc nghiệm ({quizQuestions.length} câu)
+                      <span className="text-xs font-extrabold uppercase text-[#DD0000]">
+                        {t('Soạn câu hỏi trắc nghiệm', 'Multiple-Choice-Fragen')} ({quizQuestions.length})
                       </span>
                       <button
                         type="button"
                         onClick={() => setQuizQuestions((prev) => [...prev, emptyQuizQuestion()])}
-                        className="text-xs font-bold text-[#1E3A8A] hover:underline cursor-pointer"
+                        className="text-xs font-bold text-[#111827] hover:underline cursor-pointer"
                       >
-                        + Thêm câu hỏi
+                        + {t('Thêm câu hỏi', 'Frage hinzufügen')}
                       </button>
                     </div>
                     <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                       {quizQuestions.map((q, qIdx) => (
-                        <div key={qIdx} className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                        <div key={qIdx} className="rounded-xl bg-zinc-50 border border-zinc-200 p-3.5 space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-700">Câu {qIdx + 1} *</span>
+                            <span className="text-xs font-bold text-zinc-700">Câu {qIdx + 1} *</span>
                             {quizQuestions.length > 1 && (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setQuizQuestions((prev) => prev.filter((_, idx) => idx !== qIdx))
-                                }
+                                onClick={() => setQuizQuestions((prev) => prev.filter((_, idx) => idx !== qIdx))}
                                 className="text-xs text-red-600 font-semibold hover:underline cursor-pointer"
                               >
-                                Xóa
+                                {t('Xóa', 'Löschen')}
                               </button>
                             )}
                           </div>
                           <input
                             type="text"
                             required
-                            placeholder="Nhập nội dung câu hỏi..."
+                            placeholder="Nhập nội dung câu hỏi tiếng Đức..."
                             value={q.question}
                             onChange={(e) => {
                               const next = [...quizQuestions];
                               next[qIdx] = { ...next[qIdx], question: e.target.value };
                               setQuizQuestions(next);
                             }}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none"
+                            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs bg-white outline-none"
                           />
                           <div className="grid grid-cols-2 gap-2">
                             {q.options.map((opt, oIdx) => (
@@ -972,7 +991,7 @@ export function TeacherDashboard({
                                     next[qIdx] = { ...next[qIdx], options: opts };
                                     setQuizQuestions(next);
                                   }}
-                                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white outline-none"
+                                  className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white outline-none"
                                 />
                               </div>
                             ))}
@@ -986,7 +1005,7 @@ export function TeacherDashboard({
                               next[qIdx] = { ...next[qIdx], explanation: e.target.value };
                               setQuizQuestions(next);
                             }}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white outline-none"
+                            className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs bg-white outline-none"
                           />
                         </div>
                       ))}
@@ -997,32 +1016,32 @@ export function TeacherDashboard({
                 <button
                   type="submit"
                   disabled={creatingAssign}
-                  className="w-full rounded-xl bg-[#1E3A8A] hover:bg-blue-800 disabled:opacity-60 text-white font-bold py-3 text-sm transition cursor-pointer"
+                  className="w-full rounded-xl bg-[#DD0000] hover:bg-[#DC2626] disabled:opacity-60 text-white font-bold py-3 text-sm transition cursor-pointer"
                 >
                   {creatingAssign
-                    ? 'Đang xuất bản...'
+                    ? t('Đang xuất bản...', 'Wird veröffentlicht...')
                     : newAssign.type === 'Đề thi trắc nghiệm'
-                    ? '+ Xuất bản Đề thi trắc nghiệm'
-                    : '+ Xuất bản bài tập'}
+                    ? t('+ Xuất bản Đề thi trắc nghiệm', '+ Online-Prüfung veröffentlichen')
+                    : t('+ Xuất bản bài tập', '+ Aufgabe veröffentlichen')}
                 </button>
               </form>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">
-                Danh sách bài tập đã xuất bản ({assignments.length})
+            <div className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm">
+              <h2 className="text-lg font-bold text-[#111827] mb-4">
+                {t('Danh sách bài tập đã xuất bản', 'Veröffentlichte Aufgaben')} ({assignments.length})
               </h2>
               <div className="space-y-3 max-h-[620px] overflow-y-auto pr-1">
                 {assignments.map((a) => (
-                  <div key={a.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div key={a.id} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-bold uppercase text-[#0D9488]">{a.type}</span>
-                      <span className="text-[11px] font-semibold bg-blue-100 text-[#1E3A8A] px-2 py-0.5 rounded-full">
+                      <span className="text-[11px] font-bold uppercase text-[#DD0000]">{a.type}</span>
+                      <span className="text-[11px] font-semibold bg-[#111827] text-[#FFCE00] px-2 py-0.5 rounded-full">
                         {a.className || 'Tất cả các lớp'}
                       </span>
                     </div>
-                    <p className="font-bold text-slate-800 text-sm mt-1">{a.title}</p>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="font-bold text-zinc-900 text-sm mt-1">{a.title}</p>
+                    <p className="text-xs text-zinc-500 mt-1">
                       {a.duration} • Hạn: {a.deadline} • GV: {a.teacherName}
                     </p>
                   </div>
@@ -1033,34 +1052,41 @@ export function TeacherDashboard({
         )}
 
         {tab === 'lessons' && (
-          <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-6 animate-ie-fade">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="text-xl font-extrabold text-[#1E3A8A] mb-1">
-                {editingLessonId ? 'Chỉnh sửa giáo án' : 'Soạn giáo án giảng dạy mới'}
+          <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-6 animate-de-fade">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm">
+              <h2 className="text-xl font-extrabold text-[#111827] mb-1">
+                {editingLessonId
+                  ? t('Chỉnh sửa giáo án', 'Unterrichtsplan bearbeiten')
+                  : t('Soạn giáo án giảng dạy Tiếng Đức mới', 'Neuen Unterrichtsplan erstellen')}
               </h2>
-              <p className="text-xs text-slate-500 mb-4">
-                Lưu trữ bài giảng, mục tiêu và dặn dò theo từng lớp để chủ động khi lên lớp.
+              <p className="text-xs text-zinc-500 mb-4">
+                {t(
+                  'Soạn bài trực tiếp trên trình soạn thảo, đính kèm tệp Word/PDF (≤ 650KB) hoặc gắn link Google Drive.',
+                  'Erstellen Sie strukturierte Unterrichtspläne mit Word/PDF-Anhang (≤ 650KB) oder Google Drive-Link.'
+                )}
               </p>
               <form onSubmit={handleSaveLesson} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tiêu đề bài giảng / Unit *</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">
+                    {t('Tiêu đề bài giảng / Lektion *', 'Titel / Lektion *')}
+                  </label>
                   <input
                     type="text"
                     required
                     maxLength={200}
-                    placeholder="VD: Unit 5 — IELTS Speaking Part 2 Cue Cards"
+                    placeholder="VD: Lektion 5 — Goethe B1 Sprechen & Wortschatz Beruf"
                     value={lessonForm.title}
                     onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Lớp giảng dạy</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">{t('Lớp giảng dạy', 'Kurs')}</label>
                     <select
                       value={lessonForm.classId}
                       onChange={(e) => setLessonForm({ ...lessonForm, classId: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white outline-none"
+                      className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm bg-white outline-none"
                     >
                       <option value="ALL">Chung nhiều lớp</option>
                       {manageableClasses.map((cls) => (
@@ -1071,52 +1097,56 @@ export function TeacherDashboard({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Ngày giảng dạy</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">{t('Ngày giảng dạy', 'Datum')}</label>
                     <input
                       type="date"
                       value={lessonForm.lessonDate}
                       onChange={(e) => setLessonForm({ ...lessonForm, lessonDate: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm outline-none"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Mục tiêu buổi học</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">{t('Mục tiêu buổi học', 'Lernziele')}</label>
                   <input
                     type="text"
                     maxLength={1000}
-                    placeholder="Học viên đạt được kỹ năng / từ vựng gì sau buổi học..."
+                    placeholder="Học viên đạt được kỹ năng / ngữ pháp tiếng Đức nào sau buổi học..."
                     value={lessonForm.objectives}
                     onChange={(e) => setLessonForm({ ...lessonForm, objectives: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2 text-sm outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Nội dung chi tiết giáo án *</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">
+                    {t('Nội dung chi tiết giáo án *', 'Inhalt des Unterrichtsplans *')}
+                  </label>
                   <RichTextEditor
                     value={lessonForm.content}
                     onChange={(html) => setLessonForm((prev) => ({ ...prev, content: html }))}
-                    placeholder="1. Warm-up (10p)... 2. Trọng tâm kiến thức (30p)... 3. Luyện tập (40p)..."
+                    placeholder="1. Aufwärmen (10p)... 2. Grammatik & Wortschatz (30p)... 3. Sprechen/Schreiben (40p)..."
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Dặn dò / Bài tập về nhà</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">
+                    {t('Dặn dò / Bài tập về nhà', 'Hausaufgaben / Hinweise')}
+                  </label>
                   <input
                     type="text"
                     maxLength={1000}
                     placeholder="Nhắc học viên làm bài trên LMS..."
                     value={lessonForm.homeworkNote}
                     onChange={(e) => setLessonForm({ ...lessonForm, homeworkNote: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2 text-sm outline-none"
                   />
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-700">
-                      Đính kèm bài giảng (Word / PDF ≤ 650KB)
+                    <span className="text-xs font-bold text-zinc-700">
+                      {t('Đính kèm bài giảng (Word / PDF ≤ 650KB)', 'Material anhängen (Word / PDF ≤ 650KB)')}
                     </span>
-                    <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A8A] hover:bg-blue-800 text-white font-bold px-3 py-1.5 text-xs cursor-pointer">
-                      <Upload className="h-3.5 w-3.5" /> Chọn tệp Word / PDF
+                    <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] hover:bg-zinc-800 text-[#FFCE00] font-bold px-3 py-1.5 text-xs cursor-pointer">
+                      <Upload className="h-3.5 w-3.5" /> {t('Chọn tệp Word / PDF', 'Word / PDF wählen')}
                       <input
                         type="file"
                         accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -1126,7 +1156,7 @@ export function TeacherDashboard({
                     </label>
                   </div>
                   {lessonAttachment && (
-                    <div className="flex items-center justify-between text-xs bg-teal-50 border border-teal-200 text-teal-800 px-3 py-1.5 rounded-lg">
+                    <div className="flex items-center justify-between text-xs bg-amber-50 border border-amber-200 text-amber-900 px-3 py-1.5 rounded-lg">
                       <span className="truncate font-semibold">Đã chọn: {lessonAttachment.name}</span>
                       <button
                         type="button"
@@ -1144,7 +1174,7 @@ export function TeacherDashboard({
                       placeholder="Hoặc dán link Google Drive (nếu tệp slide/PDF nặng hơn 650KB)..."
                       value={lessonForm.driveLink}
                       onChange={(e) => setLessonForm({ ...lessonForm, driveLink: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none"
+                      className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs outline-none"
                     />
                   </div>
                 </div>
@@ -1152,9 +1182,13 @@ export function TeacherDashboard({
                   <button
                     type="submit"
                     disabled={savingLesson}
-                    className="flex-1 rounded-xl bg-[#0D9488] hover:bg-teal-600 disabled:opacity-60 text-white font-bold py-2.5 text-sm transition cursor-pointer"
+                    className="flex-1 rounded-xl bg-[#DD0000] hover:bg-[#DC2626] disabled:opacity-60 text-white font-bold py-2.5 text-sm transition cursor-pointer"
                   >
-                    {savingLesson ? 'Đang lưu...' : editingLessonId ? 'Cập nhật giáo án' : 'Lưu giáo án'}
+                    {savingLesson
+                      ? t('Đang lưu...', 'Speichern...')
+                      : editingLessonId
+                      ? t('Cập nhật giáo án', 'Aktualisieren')
+                      : t('Lưu giáo án', 'Unterrichtsplan speichern')}
                   </button>
                   {editingLessonId && (
                     <button
@@ -1172,34 +1206,34 @@ export function TeacherDashboard({
                           driveLink: '',
                         });
                       }}
-                      className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 cursor-pointer"
+                      className="rounded-xl border border-zinc-300 px-4 py-2.5 text-sm font-semibold text-zinc-600 cursor-pointer"
                     >
-                      Hủy sửa
+                      {t('Hủy sửa', 'Abbrechen')}
                     </button>
                   )}
                 </div>
               </form>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="text-lg font-extrabold text-slate-900 mb-4">
-                Kho giáo án của tôi ({lessonPlans.length})
+            <div className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm">
+              <h2 className="text-lg font-extrabold text-[#111827] mb-4">
+                {t('Kho giáo án của tôi', 'Meine Unterrichtspläne')} ({lessonPlans.length})
               </h2>
               {loadingLessons ? (
-                <p className="text-sm text-slate-500">Đang tải giáo án...</p>
+                <p className="text-sm text-zinc-500">Đang tải giáo án...</p>
               ) : (
                 <div className="space-y-3 max-h-[680px] overflow-y-auto pr-1">
                   {lessonPlans.map((lp) => (
-                    <div key={lp.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div key={lp.id} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-bold bg-blue-100 text-[#1E3A8A] px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-bold bg-[#111827] text-[#FFCE00] px-2 py-0.5 rounded-full">
                               {lp.className || 'Chung'}
                             </span>
-                            <span className="text-xs text-slate-500">Ngày dạy: {lp.lessonDate}</span>
+                            <span className="text-xs text-zinc-500">Ngày dạy: {lp.lessonDate}</span>
                           </div>
-                          <h3 className="font-bold text-slate-900 mt-1">{lp.title}</h3>
+                          <h3 className="font-bold text-zinc-900 mt-1">{lp.title}</h3>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -1217,24 +1251,22 @@ export function TeacherDashboard({
                                 driveLink: lp.driveLink || '',
                               });
                             }}
-                            className="text-xs font-bold text-[#1E3A8A] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="text-xs font-bold text-[#111827] hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <Pencil className="h-3 w-3" /> Sửa
+                            <Pencil className="h-3 w-3" /> {t('Sửa', 'Bearbeiten')}
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleDeleteLesson(lp.id)}
                             className="text-xs font-bold text-red-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <Trash2 className="h-3 w-3" /> Xóa
+                            <Trash2 className="h-3 w-3" /> {t('Xóa', 'Löschen')}
                           </button>
                         </div>
                       </div>
-                      {lp.objectives && (
-                        <p className="text-xs text-[#0D9488] font-medium">Mục tiêu: {lp.objectives}</p>
-                      )}
+                      {lp.objectives && <p className="text-xs text-[#B91C1C] font-medium">Mục tiêu: {lp.objectives}</p>}
                       <div
-                        className="text-xs text-slate-700 bg-white p-3 rounded-lg border border-slate-200 prose prose-sm max-w-none"
+                        className="text-xs text-zinc-700 bg-white p-3 rounded-lg border border-zinc-200 prose prose-sm max-w-none"
                         dangerouslySetInnerHTML={{ __html: lp.content }}
                       />
                       {(lp.attachmentName || lp.driveLink) && (
@@ -1243,7 +1275,7 @@ export function TeacherDashboard({
                             <button
                               type="button"
                               onClick={() => void handleDownloadLessonFile(lp)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] font-bold px-3 py-1.5 text-xs border border-blue-200 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-[#FFCE00] font-bold px-3 py-1.5 text-xs cursor-pointer"
                             >
                               <Download className="h-3.5 w-3.5" /> Tải tệp: {lp.attachmentName}
                             </button>
@@ -1253,20 +1285,20 @@ export function TeacherDashboard({
                               href={lp.driveLink}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#0D9488] font-bold px-3 py-1.5 text-xs border border-teal-200"
+                              className="inline-flex items-center gap-1 rounded-lg bg-red-50 hover:bg-red-100 text-[#DD0000] font-bold px-3 py-1.5 text-xs border border-red-200"
                             >
                               Mở file Drive
                             </a>
                           )}
                         </div>
                       )}
-                      {lp.homeworkNote && (
-                        <p className="text-xs text-slate-500">Dặn dò: {lp.homeworkNote}</p>
-                      )}
+                      {lp.homeworkNote && <p className="text-xs text-zinc-500">Dặn dò: {lp.homeworkNote}</p>}
                     </div>
                   ))}
                   {lessonPlans.length === 0 && (
-                    <p className="text-sm text-slate-400">Chưa có giáo án nào. Thầy/cô hãy soạn giáo án đầu tiên bên trái!</p>
+                    <p className="text-sm text-zinc-400">
+                      Chưa có giáo án nào. Thầy/cô hãy soạn giáo án Tiếng Đức đầu tiên bên trái!
+                    </p>
                   )}
                 </div>
               )}
@@ -1275,36 +1307,41 @@ export function TeacherDashboard({
         )}
 
         {tab === 'classes' && (
-          <div className="max-w-5xl mx-auto space-y-6 animate-ie-fade">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h1 className="text-2xl font-extrabold text-slate-900 mb-4">Danh sách lớp phụ trách</h1>
+          <div className="max-w-5xl mx-auto space-y-6 animate-de-fade">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm">
+              <h1 className="text-2xl font-extrabold text-[#111827] mb-4">
+                {t('Danh sách lớp phụ trách', 'Verwaltete Deutsch-Kurse')}
+              </h1>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {classes.map((cls) => {
                   const canEdit = profile.role === 'ADMIN' || cls.teacherId === profile.uid;
                   return (
-                    <div key={cls.id} className="p-5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5 flex flex-col justify-between">
+                    <div
+                      key={cls.id}
+                      className="p-5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-1.5 flex flex-col justify-between"
+                    >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-block text-[11px] font-bold uppercase text-[#0D9488]">
+                          <span className="inline-block text-[11px] font-bold uppercase text-[#DD0000]">
                             {cls.mode}
                           </span>
                           {canEdit && (
                             <button
                               type="button"
                               onClick={() => setEditingClass({ ...cls })}
-                              className="inline-flex items-center gap-1 text-xs font-bold text-[#1E3A8A] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-[#111827] hover:underline cursor-pointer"
                             >
-                              <Pencil className="h-3 w-3" /> Sửa
+                              <Pencil className="h-3 w-3" /> {t('Sửa', 'Bearbeiten')}
                             </button>
                           )}
                         </div>
-                        <h3 className="font-bold text-[#1E3A8A]">{cls.name}</h3>
-                        <p className="text-xs font-semibold text-slate-700">{cls.courseTitle}</p>
-                        <p className="text-xs text-slate-500">{cls.schedule}</p>
-                        <p className="text-xs text-slate-500">{cls.location}</p>
+                        <h3 className="font-bold text-[#111827]">{cls.name}</h3>
+                        <p className="text-xs font-semibold text-zinc-700">{cls.courseTitle}</p>
+                        <p className="text-xs text-zinc-500">{cls.schedule}</p>
+                        <p className="text-xs text-zinc-500">{cls.location}</p>
                       </div>
-                      <p className="text-xs font-bold text-slate-700 pt-2 border-t border-slate-200">
-                        Sĩ số: {cls.studentCount} học viên
+                      <p className="text-xs font-bold text-zinc-700 pt-2 border-t border-zinc-200">
+                        {t('Sĩ số', 'Teilnehmer')}: {cls.studentCount} {t('học viên', 'Lernende')}
                       </p>
                     </div>
                   );
@@ -1313,66 +1350,66 @@ export function TeacherDashboard({
             </div>
 
             {editingClass && (
-              <div className="bg-amber-50/70 rounded-2xl border border-amber-300 p-6 shadow-sm">
+              <div className="bg-amber-50/70 rounded-2xl border border-[#FFCE00] p-6 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-extrabold text-[#1E3A8A]">
-                    Chỉnh sửa lớp: {editingClass.name}
+                  <h2 className="text-lg font-extrabold text-[#111827]">
+                    {t('Chỉnh sửa lớp', 'Kurs bearbeiten')}: {editingClass.name}
                   </h2>
                   <button
                     type="button"
                     onClick={() => setEditingClass(null)}
-                    className="text-xs font-bold text-slate-600 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-zinc-600 hover:underline cursor-pointer"
                   >
-                    Đóng
+                    {t('Đóng', 'Schließen')}
                   </button>
                 </div>
                 <form onSubmit={handleSaveClassEdit} className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Tên lớp *</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Tên lớp *</label>
                     <input
                       type="text"
                       required
                       value={editingClass.name}
                       onChange={(e) => setEditingClass({ ...editingClass, name: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Chương trình *</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Chương trình *</label>
                     <input
                       type="text"
                       required
                       value={editingClass.courseTitle}
                       onChange={(e) => setEditingClass({ ...editingClass, courseTitle: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Lịch học *</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Lịch học *</label>
                     <input
                       type="text"
                       required
                       value={editingClass.schedule}
                       onChange={(e) => setEditingClass({ ...editingClass, schedule: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Phòng học / Zoom *</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Phòng học / Zoom *</label>
                     <input
                       type="text"
                       required
                       value={editingClass.location}
                       onChange={(e) => setEditingClass({ ...editingClass, location: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Hình thức / Trạng thái</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Hình thức / Trạng thái</label>
                     <select
                       value={editingClass.mode}
                       onChange={(e) => setEditingClass({ ...editingClass, mode: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none"
                     >
                       <option>Trực tiếp</option>
                       <option>Trực tuyến (Zoom)</option>
@@ -1380,7 +1417,7 @@ export function TeacherDashboard({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Sĩ số học viên *</label>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Sĩ số học viên *</label>
                     <input
                       type="number"
                       min={0}
@@ -1388,13 +1425,13 @@ export function TeacherDashboard({
                       required
                       value={editingClass.studentCount}
                       onChange={(e) => setEditingClass({ ...editingClass, studentCount: Number(e.target.value) })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={savingClassEdit}
-                    className="sm:col-span-2 rounded-xl bg-[#1E3A8A] hover:bg-blue-800 text-white font-bold py-2.5 text-sm transition cursor-pointer"
+                    className="sm:col-span-2 rounded-xl bg-[#111827] hover:bg-zinc-800 text-[#FFCE00] font-bold py-2.5 text-sm transition cursor-pointer"
                   >
                     {savingClassEdit ? 'Đang lưu thay đổi...' : 'Lưu thay đổi lớp học'}
                   </button>
@@ -1402,59 +1439,59 @@ export function TeacherDashboard({
               </div>
             )}
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="text-lg font-extrabold text-[#1E3A8A] mb-4">Mở lớp học mới</h2>
+            <div className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm">
+              <h2 className="text-lg font-extrabold text-[#111827] mb-4">{t('Mở lớp học Tiếng Đức mới', 'Neuen Kurs eröffnen')}</h2>
               <form onSubmit={handleCreateClass} className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tên lớp *</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Tên lớp *</label>
                   <input
                     type="text"
                     required
-                    placeholder="VD: IELTS Foundation K45"
+                    placeholder="VD: Tiếng Đức A1 Cấp tốc K26"
                     value={newClass.name}
                     onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Chương trình khóa học *</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Chương trình khóa học *</label>
                   <input
                     type="text"
                     required
                     placeholder="Chương trình khóa học"
                     value={newClass.courseTitle}
                     onChange={(e) => setNewClass({ ...newClass, courseTitle: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Lịch học *</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Lịch học *</label>
                   <input
                     type="text"
                     required
-                    placeholder="Lịch học (VD: T2-T4-T6 19:30)"
+                    placeholder="Lịch học (VD: T2-T4-T6 19:00)"
                     value={newClass.schedule}
                     onChange={(e) => setNewClass({ ...newClass, schedule: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Phòng học / Zoom *</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Phòng học / Zoom *</label>
                   <input
                     type="text"
                     required
                     placeholder="Phòng học / Zoom"
                     value={newClass.location}
                     onChange={(e) => setNewClass({ ...newClass, location: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Hình thức / Trạng thái</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Hình thức / Trạng thái</label>
                   <select
                     value={newClass.mode}
                     onChange={(e) => setNewClass({ ...newClass, mode: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white outline-none"
+                    className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-sm bg-white outline-none"
                   >
                     <option>Trực tiếp</option>
                     <option>Trực tuyến (Zoom)</option>
@@ -1462,7 +1499,7 @@ export function TeacherDashboard({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Sĩ số học viên *</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Sĩ số học viên *</label>
                   <input
                     type="number"
                     min={0}
@@ -1470,13 +1507,13 @@ export function TeacherDashboard({
                     required
                     value={newClass.studentCount}
                     onChange={(e) => setNewClass({ ...newClass, studentCount: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E3A8A]"
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#111827]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={creatingClass}
-                  className="sm:col-span-2 rounded-xl bg-[#0D9488] hover:bg-teal-600 disabled:opacity-60 text-white font-bold py-2.5 text-sm transition cursor-pointer"
+                  className="sm:col-span-2 rounded-xl bg-[#DD0000] hover:bg-[#DC2626] disabled:opacity-60 text-white font-bold py-2.5 text-sm transition cursor-pointer"
                 >
                   {creatingClass ? 'Đang tạo lớp...' : '+ Thêm lớp học mới'}
                 </button>

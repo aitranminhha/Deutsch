@@ -1,9 +1,9 @@
 {
-  "name": "ienglish-lms",
+  "name": "deutsch-lms",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "iEnglish.edu.vn — Nền tảng Đào tạo & LMS Tiếng Anh (NAHA Software Co.,Ltd)",
+  "description": "Deutsch (deutsch-edu.cloud.run) — Nền tảng Đào tạo & LMS Tiếng Đức chuẩn Goethe/TELC (NAHA Software Co.,Ltd)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

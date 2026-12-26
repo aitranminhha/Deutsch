@@ -1,12 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1E3A8A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="55%" stop-color="#991B1B"/>
+      <stop offset="100%" stop-color="#DD0000"/>
     </linearGradient>
   </defs>
-  <rect width="120" height="120" rx="60" fill="url(#g)"/>
-  <circle cx="60" cy="46" r="20" fill="#FEF3C7" opacity="0.25"/>
-  <path d="M26 104c4-20 18-30 34-30s30 10 34 30" fill="#FEF3C7" opacity="0.22"/>
-  <text x="60" y="70" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="800" font-size="38" fill="#FFFFFF">MA</text>
+  <rect width="120" height="120" rx="60" fill="url(#g1)"/>
+  <circle cx="60" cy="46" r="20" fill="#FFCE00" opacity="0.22"/>
+  <path d="M26 104c4-20 18-30 34-30s30 10 34 30" fill="#FFCE00" opacity="0.18"/>
+  <circle cx="60" cy="60" r="56" fill="none" stroke="#FFCE00" stroke-width="3" opacity="0.8"/>
+  <text x="60" y="70" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="800" font-size="38" fill="#FFFFFF">KL</text>
 </svg>

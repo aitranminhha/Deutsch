@@ -50,11 +50,11 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
   };
 
   const btnCls =
-    'p-1.5 rounded-lg text-slate-600 hover:text-[#1E3A8A] hover:bg-blue-50 transition cursor-pointer';
+    'p-1.5 rounded-lg text-zinc-600 hover:text-[#DD0000] hover:bg-red-50 transition cursor-pointer';
 
   return (
-    <div className="rounded-xl border border-slate-300 overflow-hidden bg-white focus-within:border-[#1E3A8A] focus-within:ring-2 focus-within:ring-blue-100">
-      <div className="flex flex-wrap items-center gap-1 px-2.5 py-2 bg-slate-50 border-b border-slate-200">
+    <div className="rounded-xl border border-zinc-300 overflow-hidden bg-white focus-within:border-[#111827] focus-within:ring-2 focus-within:ring-amber-200/70">
+      <div className="flex flex-wrap items-center gap-1 px-2.5 py-2 bg-zinc-50 border-b border-zinc-200">
         <button type="button" title="In đậm" onClick={() => exec('bold')} className={btnCls}>
           <Bold className="h-4 w-4" />
         </button>

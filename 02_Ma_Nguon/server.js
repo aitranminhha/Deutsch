@@ -122,7 +122,7 @@ async function getRequesterProfile(req) {
   const userSnap = await db.collection('users').doc(req.user.uid).get();
   const userData = userSnap.exists ? userSnap.data() : {};
   const role = isPrimaryAdmin ? 'ADMIN' : userData.role || 'STUDENT';
-  const displayName = (userData.displayName || req.user.name || email.split('@')[0] || 'Người dùng iEnglish').slice(0, 120);
+  const displayName = (userData.displayName || req.user.name || email.split('@')[0] || 'Người dùng Deutsch').slice(0, 120);
   return { isPrimaryAdmin, role, displayName, userData, userRef: db.collection('users').doc(req.user.uid) };
 }
 
@@ -153,7 +153,7 @@ function generateOrderCode() {
   for (let i = 0; i < 6; i += 1) {
     suffix += chars[bytes[i] % chars.length];
   }
-  return `IE${suffix}`;
+  return `DE${suffix}`;
 }
 
 function getTodayDateKey() {
@@ -162,7 +162,7 @@ function getTodayDateKey() {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'ienglish-lms', timestamp: new Date().toISOString() });
+  res.json({ ok: true, service: 'deutsch-lms', database: firebaseConfig.firestoreDatabaseId, timestamp: new Date().toISOString() });
 });
 
 app.get('/api/public/catalog', async (_req, res) => {
@@ -235,13 +235,13 @@ app.post('/api/auth/bootstrap', verifyBearerToken, async (req, res) => {
     if (!snap.exists) {
       profile = {
         uid,
-        displayName: (name || email.split('@')[0] || 'Học viên iEnglish').slice(0, 120),
+        displayName: (name || email.split('@')[0] || 'Học viên Deutsch').slice(0, 120),
         email: email.slice(0, 200),
         photoURL: picture.slice(0, 500),
         role: isOwnerAdmin ? 'ADMIN' : 'STUDENT',
         streakDays: isOwnerAdmin ? 21 : 1,
         courseProgress: isOwnerAdmin ? 68 : 15,
-        enrolledCourseTitle: 'Luyện Thi IELTS 6.5+',
+        enrolledCourseTitle: 'Tiếng Đức B1–B2 Du học nghề Đức (Ausbildung)',
         createdAt: now,
         updatedAt: now,
       };
@@ -251,7 +251,7 @@ app.post('/api/auth/bootstrap', verifyBearerToken, async (req, res) => {
       profile = {
         ...existing,
         uid,
-        displayName: (name || existing.displayName || 'Học viên iEnglish').slice(0, 120),
+        displayName: (name || existing.displayName || 'Học viên Deutsch').slice(0, 120),
         email: (email || existing.email || '').slice(0, 200),
         photoURL: (picture || existing.photoURL || '').slice(0, 500),
         role: isOwnerAdmin ? 'ADMIN' : existing.role || 'STUDENT',
@@ -364,7 +364,7 @@ app.post('/api/exams/:id/submit', verifyBearerToken, async (req, res) => {
     const userRef = db.collection('users').doc(req.user.uid);
     const userSnap = await userRef.get();
     const userData = userSnap.exists ? userSnap.data() : {};
-    const studentName = (userData.displayName || req.user.name || 'Học viên iEnglish').slice(0, 120);
+    const studentName = (userData.displayName || req.user.name || 'Học viên Deutsch').slice(0, 120);
 
     const attemptData = {
       ownerId: req.user.uid,
@@ -1406,7 +1406,7 @@ app.patch('/api/admin/users/:uid/class', verifyBearerToken, requireAdmin, async 
     }
 
     let enrolledClassId = '';
-    let enrolledCourseTitle = snap.data()?.enrolledCourseTitle || 'Luyện Thi IELTS 6.5+';
+    let enrolledCourseTitle = snap.data()?.enrolledCourseTitle || 'Tiếng Đức B1–B2 Du học nghề Đức (Ausbildung)';
     if (classId) {
       const clsSnap = await db.collection('classes').doc(classId).get();
       if (!clsSnap.exists) {
@@ -1438,7 +1438,7 @@ app.post('/api/admin/courses', verifyBearerToken, requireAdmin, async (req, res)
     const color =
       typeof req.body?.color === 'string' && req.body.color.trim()
         ? req.body.color.trim()
-        : 'from-[#1E3A8A] to-[#0D9488]';
+        : 'from-[#111827] to-[#DD0000]';
     const features = Array.isArray(req.body?.features)
       ? req.body.features.map((f) => String(f).trim()).filter(Boolean).slice(0, 6)
       : [];
@@ -1563,7 +1563,7 @@ app.post('/api/admin/articles', verifyBearerToken, requireAdmin, async (req, res
     const tagColor =
       typeof req.body?.tagColor === 'string' && req.body.tagColor.trim()
         ? req.body.tagColor.trim()
-        : 'bg-teal-100 text-teal-800';
+        : 'bg-red-100 text-[#B91C1C]';
 
     if (title.length < 3 || !summary || !content) {
       return res.status(400).json({ error: 'Vui lòng nhập đầy đủ tiêu đề, tóm tắt và nội dung bài viết.' });
@@ -1638,5 +1638,5 @@ const port = Number(process.env.PORT || 8080);
 const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
 app.listen(port, host, () => {
-  console.log(`iEnglish LMS server listening at http://localhost:${port}`);
+  console.log(`Deutsch LMS server listening at http://localhost:${port}`);
 });

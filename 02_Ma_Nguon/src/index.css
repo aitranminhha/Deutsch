@@ -2,9 +2,12 @@
 
 @layer base {
   :root {
-    --ie-navy: #1E3A8A;
-    --ie-teal: #0D9488;
-    --ie-gold: #F59E0B;
+    --de-black: #111827;
+    --de-charcoal: #18181B;
+    --de-red: #DD0000;
+    --de-red-hover: #DC2626;
+    --de-gold: #FFCE00;
+    --de-amber: #F59E0B;
   }
 
   html {
@@ -17,7 +20,7 @@
   }
 }
 
-@keyframes ieFadeUp {
+@keyframes deFadeUp {
   from {
     opacity: 0;
     transform: translateY(10px);
@@ -28,6 +31,11 @@
   }
 }
 
+.animate-de-fade,
 .animate-ie-fade {
-  animation: ieFadeUp 0.25s ease-out both;
+  animation: deFadeUp 0.25s ease-out both;
+}
+
+.de-flag-bar {
+  background: linear-gradient(90deg, #111827 0%, #111827 33.33%, #DD0000 33.33%, #DD0000 66.66%, #FFCE00 66.66%, #FFCE00 100%);
 }
