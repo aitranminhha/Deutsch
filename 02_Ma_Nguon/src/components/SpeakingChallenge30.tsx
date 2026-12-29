@@ -113,6 +113,9 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
   const [loading, setLoading] = useState(true);
   const [enrollment, setEnrollment] = useState<ChallengeEnrollment | null>(null);
   const [todayPrompt, setTodayPrompt] = useState<ChallengePrompt | null>(null);
+  const [allPrompts, setAllPrompts] = useState<ChallengePrompt[]>([]);
+  const [selectedDay, setSelectedDay] = useState<number>(1);
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
   const [submissions, setSubmissions] = useState<ChallengeSubmission[]>([]);
   const [badges, setBadges] = useState<ChallengeBadge[]>([]);
   const [earlyPercentile, setEarlyPercentile] = useState(72);
@@ -185,6 +188,10 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
         const data = await res.json();
         setEnrollment(data.enrollment || null);
         setTodayPrompt(data.todayPrompt || null);
+        setAllPrompts(data.allPrompts || []);
+        if (data.enrollment?.current_day) {
+          setSelectedDay(Number(data.enrollment.current_day));
+        }
         setSubmissions(data.submissions || []);
         setBadges(data.badges || []);
         if (typeof data.earlyPercentile === 'number') setEarlyPercentile(data.earlyPercentile);
@@ -355,6 +362,7 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
         body: JSON.stringify({
           audioDataUrl: draftAudioDataUrl,
           durationSeconds: Math.max(1, draftDurationSec),
+          dayNumber: selectedDay,
         }),
       });
       const data = await res.json();
@@ -368,7 +376,7 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
         setBadges((prev) => [...prev, ...data.newlyEarnedBadges]);
         showToast('Tuyệt vời! Bạn vừa mở khóa huy hiệu Streak mới!');
       } else {
-        showToast('Chúc mừng! Bạn đã nối dài chuỗi Streak hôm nay!');
+        showToast(`Chúc mừng! Đã hoàn thành bài nói Ngày ${selectedDay} & giữ vững Streak!`);
       }
       if (typeof data.earlyPercentile === 'number') setEarlyPercentile(data.earlyPercentile);
       setDraftAudioDataUrl(null);
@@ -382,13 +390,18 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
     }
   };
 
+  const activePrompt = useMemo(
+    () => allPrompts.find((p) => Number(p.day_number) === selectedDay) || todayPrompt,
+    [allPrompts, selectedDay, todayPrompt]
+  );
+
   const handleListenSampleDe = () => {
-    if (!todayPrompt || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (!activePrompt || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       showToast('Trình duyệt không hỗ trợ phát giọng mẫu de-DE.', 'warning');
       return;
     }
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(todayPrompt.sample_sentence_de);
+    const utter = new SpeechSynthesisUtterance(activePrompt.sample_sentence_de);
     utter.lang = 'de-DE';
     utter.rate = 0.88;
     const voices = window.speechSynthesis.getVoices();
@@ -479,6 +492,27 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
   const freezeTicketsLeft = enrollment?.freeze_tickets_left ?? 1;
   const currentDay = enrollment?.current_day ?? 1;
 
+  const completedDaySet = useMemo(() => {
+    const set = new Set<number>();
+    for (const s of submissions) {
+      if (s.status === 'SUBMITTED') set.add(Number(s.day_number));
+    }
+    return set;
+  }, [submissions]);
+
+  const selectedDaySubmissions = useMemo(
+    () => submissions.filter((s) => Number(s.day_number) === selectedDay && s.status === 'SUBMITTED'),
+    [submissions, selectedDay]
+  );
+
+  const calendarSelectedSubmissions = useMemo(
+    () =>
+      selectedCalendarDate
+        ? submissions.filter((s) => s.submission_date === selectedCalendarDate)
+        : [],
+    [submissions, selectedCalendarDate]
+  );
+
   return (
     <div className="max-w-2xl mx-auto space-y-4 pb-8 animate-de-fade">
       {/* Top 2 Main Tabs (Mobile-First Duolingo Style) */}
@@ -549,13 +583,68 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
             </div>
           </div>
 
-          {/* 2. Today's Challenge Prompt (Day 1..30) */}
-          {todayPrompt && (
+          {/* 2. 30-Day Challenge Prompt & Roadmap (Day 1..30) */}
+          {activePrompt && (
             <div className="bg-white rounded-3xl border-2 border-zinc-200 p-5 shadow-sm space-y-4">
+              {/* 30-Day Selector Strip */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-zinc-500">
+                    Lộ trình 30 ngày (chạm để xem lại hoặc làm tiếp)
+                  </span>
+                  <span className="text-[11px] font-bold text-orange-600">
+                    {completedDaySet.size}/30 ngày
+                  </span>
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto pb-1.5">
+                  {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => {
+                    const isDone = completedDaySet.has(d);
+                    const isSelected = selectedDay === d;
+                    const isTodayTarget = d === currentDay;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDay(d);
+                          setDraftAudioDataUrl(null);
+                          setDraftDurationSec(0);
+                          setDraftSourceLabel('');
+                        }}
+                        className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
+                          isSelected
+                            ? 'bg-[#111827] text-[#FFCE00] shadow-xs'
+                            : isDone
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : isTodayTarget
+                            ? 'bg-orange-100 text-orange-700 border border-orange-300'
+                            : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                        }`}
+                      >
+                        {isDone && <span>✓</span>}
+                        N{d}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] text-[#FFCE00] px-3 py-1 text-xs font-black">
-                  NGÀY {currentDay} / 30
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] text-[#FFCE00] px-3 py-1 text-xs font-black">
+                    NGÀY {selectedDay} / 30
+                  </span>
+                  {selectedDay > currentDay && (
+                    <span className="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-0.5 text-[11px] font-bold">
+                      Làm trước ngày tiếp theo
+                    </span>
+                  )}
+                  {selectedDay < currentDay && completedDaySet.has(selectedDay) && (
+                    <span className="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold">
+                      Đã hoàn thành
+                    </span>
+                  )}
+                </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-[#B91C1C] border border-red-200 px-3 py-1 text-xs font-bold">
                   <Clock className="h-3.5 w-3.5" />
                   Còn {formatCountdown(secondsLeft)} (23:59 VN)
@@ -563,8 +652,8 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
               </div>
 
               <div>
-                <h2 className="text-lg sm:text-xl font-black text-[#111827]">{todayPrompt.title_vi}</h2>
-                <p className="mt-1.5 text-sm text-zinc-700 leading-relaxed">{todayPrompt.prompt_vi}</p>
+                <h2 className="text-lg sm:text-xl font-black text-[#111827]">{activePrompt.title_vi}</h2>
+                <p className="mt-1.5 text-sm text-zinc-700 leading-relaxed">{activePrompt.prompt_vi}</p>
               </div>
 
               <div className="rounded-2xl bg-amber-50/90 border border-amber-200 p-4 space-y-2">
@@ -581,21 +670,66 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
                   </button>
                 </div>
                 <p className="text-sm sm:text-base font-extrabold text-[#111827]">
-                  “{todayPrompt.sample_sentence_de}”
+                  “{activePrompt.sample_sentence_de}”
                 </p>
-                <p className="text-xs text-zinc-600 italic">{todayPrompt.sample_meaning_vi}</p>
+                <p className="text-xs text-zinc-600 italic">{activePrompt.sample_meaning_vi}</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-zinc-50 border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-700">
-                <span>Thời lượng yêu cầu hôm nay:</span>
+                <span>Thời lượng yêu cầu cho Ngày {selectedDay}:</span>
                 <span className="text-orange-600 font-black">
-                  {formatDurationLabel(todayPrompt.required_seconds)}
+                  {formatDurationLabel(activePrompt.required_seconds)}
                 </span>
               </div>
 
+              {/* Inline past recordings for selectedDay */}
+              {selectedDaySubmissions.length > 0 && (
+                <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      Bạn đã nộp bài Ngày {selectedDay} ({selectedDaySubmissions[0].submission_date})
+                    </span>
+                    {selectedDay < 30 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(selectedDay + 1)}
+                        className="rounded-xl bg-[#111827] text-[#FFCE00] px-3 py-1.5 text-xs font-black hover:opacity-90 cursor-pointer"
+                      >
+                        Làm tiếp Ngày {selectedDay + 1} →
+                      </button>
+                    )}
+                  </div>
+                  {selectedDaySubmissions.map((sub) => (
+                    <div key={sub.id} className="space-y-1.5">
+                      {historyAudioUrls[sub.id] ? (
+                        <audio controls playsInline src={historyAudioUrls[sub.id]} className="w-full h-9" />
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={loadingAudioId === sub.id}
+                          onClick={() => void handleLoadPrivateAudio(sub.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-emerald-300 px-3 py-1.5 text-xs font-bold text-[#111827] hover:bg-emerald-100 cursor-pointer"
+                        >
+                          <Play className="h-3.5 w-3.5 text-[#DD0000]" />
+                          {loadingAudioId === sub.id
+                            ? 'Đang tải audio...'
+                            : `Nghe lại bản ghi âm Ngày ${sub.day_number} (${sub.duration_seconds}s)`}
+                        </button>
+                      )}
+                      {sub.teacher_feedback && (
+                        <p className="text-xs text-zinc-700 bg-white/80 rounded-xl px-3 py-2 border border-emerald-200">
+                          <strong>Góp ý ({sub.reviewed_by || 'Giáo viên'}):</strong> {sub.teacher_feedback}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* 3. Mobile-First Submission Controls */}
               <div className="pt-1 space-y-3">
-                {submittedToday && (
+                {submittedToday && selectedDay === currentDay && selectedDaySubmissions.length === 0 && (
                   <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs sm:text-sm font-bold text-emerald-800 flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                     Bạn đã hoàn thành thử thách hôm nay! Có thể ghi âm thêm nếu muốn luyện tiếp.
@@ -703,6 +837,7 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
                 }
                 const isSubmitted = cell.status === 'SUBMITTED';
                 const isFrozen = cell.status === 'FROZEN';
+                const isCalSelected = cell.dateKey && selectedCalendarDate === cell.dateKey;
                 return (
                   <div key={cell.key} className="relative h-10 flex items-center justify-center">
                     {isSubmitted && cell.connectLeft && (
@@ -711,38 +846,98 @@ export function SpeakingChallenge30({ currentUserId, showToast }: SpeakingChalle
                     {isSubmitted && cell.connectRight && (
                       <div className="absolute left-1/2 right-0 h-8 bg-gradient-to-r from-orange-500 to-red-500 -z-0" />
                     )}
-                    <div
+                    <button
+                      type="button"
+                      disabled={!isSubmitted && !isFrozen}
+                      onClick={() => {
+                        if (cell.dateKey && (isSubmitted || isFrozen)) {
+                          setSelectedCalendarDate((prev) => (prev === cell.dateKey ? null : cell.dateKey || null));
+                        }
+                      }}
                       className={`relative z-10 h-8 w-8 rounded-full flex items-center justify-center text-xs font-black transition ${
                         isSubmitted
-                          ? 'bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-xs'
+                          ? `bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-xs cursor-pointer ${
+                              isCalSelected ? 'ring-2 ring-offset-2 ring-[#111827]' : ''
+                            }`
                           : isFrozen
-                          ? 'bg-sky-100 text-sky-600 border-2 border-sky-400'
+                          ? `bg-sky-100 text-sky-600 border-2 border-sky-400 cursor-pointer ${
+                              isCalSelected ? 'ring-2 ring-offset-2 ring-sky-600' : ''
+                            }`
                           : cell.isToday
                           ? 'bg-amber-100 text-[#111827] border-2 border-orange-400'
                           : 'text-zinc-500'
                       }`}
                       title={
                         isSubmitted
-                          ? 'Đã hoàn thành thử thách'
+                          ? 'Chạm để nghe lại bản ghi âm ngày này'
                           : isFrozen
                           ? 'Đã dùng Vé đóng băng (FROZEN)'
                           : undefined
                       }
                     >
                       {isFrozen ? <Snowflake className="h-4 w-4 text-sky-600" /> : cell.dayNum}
-                    </div>
+                    </button>
                   </div>
                 );
               })}
             </div>
             <div className="mt-4 pt-3 border-t border-zinc-100 flex flex-wrap items-center gap-4 text-[11px] font-semibold text-zinc-500">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-full bg-gradient-to-r from-orange-500 to-red-500 inline-block" /> Đã nộp bài
+                <span className="h-3 w-3 rounded-full bg-gradient-to-r from-orange-500 to-red-500 inline-block" /> Đã nộp bài (chạm để nghe lại)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Snowflake className="h-3.5 w-3.5 text-sky-600" /> Vé đóng băng (tự giữ streak)
               </span>
             </div>
+
+            {selectedCalendarDate && calendarSelectedSubmissions.length > 0 && (
+              <div className="mt-4 rounded-2xl bg-zinc-50 border border-zinc-200 p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#111827]">
+                    Bài nộp ngày {selectedCalendarDate}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCalendarDate(null)}
+                    className="text-xs font-bold text-zinc-500 hover:text-zinc-800 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
+                {calendarSelectedSubmissions.map((sub) => (
+                  <div key={sub.id} className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="rounded-full bg-[#111827] text-[#FFCE00] px-2.5 py-0.5 font-black">
+                        Ngày {sub.day_number}
+                      </span>
+                      <span className="font-bold text-zinc-600">
+                        {sub.status === 'FROZEN' ? 'Vé đóng băng ❄️' : `${sub.duration_seconds}s`}
+                      </span>
+                    </div>
+                    {sub.status === 'SUBMITTED' && (
+                      historyAudioUrls[sub.id] ? (
+                        <audio controls playsInline src={historyAudioUrls[sub.id]} className="w-full h-9" />
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={loadingAudioId === sub.id}
+                          onClick={() => void handleLoadPrivateAudio(sub.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-zinc-300 px-3 py-1.5 text-xs font-bold text-[#111827] cursor-pointer"
+                        >
+                          <Play className="h-3.5 w-3.5 text-[#DD0000]" />
+                          {loadingAudioId === sub.id ? 'Đang tải audio...' : 'Nghe lại bản ghi âm'}
+                        </button>
+                      )
+                    )}
+                    {sub.teacher_feedback && (
+                      <p className="text-xs text-zinc-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                        <strong>Góp ý ({sub.reviewed_by || 'Giáo viên'}):</strong> {sub.teacher_feedback}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 5. Badges Showcase (7, 14, 30 days) */}

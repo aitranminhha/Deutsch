@@ -1933,12 +1933,18 @@ app.get('/api/challenge/me', verifyBearerToken, async (req, res) => {
         required_seconds: getRequiredSecondsForDay(currentDay),
       };
 
+    const normalizedPrompts = prompts.map((p) => ({
+      ...p,
+      required_seconds: Number(p.required_seconds || getRequiredSecondsForDay(Number(p.day_number || 1))),
+    }));
+
     return res.json({
       enrollment: enroll,
       todayPrompt: {
         ...todayPrompt,
         required_seconds: Number(todayPrompt.required_seconds || getRequiredSecondsForDay(currentDay)),
       },
+      allPrompts: normalizedPrompts,
       submissions,
       badges,
       todayVn,
@@ -1967,7 +1973,10 @@ app.post('/api/challenge/submit', verifyBearerToken, async (req, res) => {
 
     const mimeMatch = audioDataUrl.match(/^data:(audio\/[^;]+);base64,/);
     const audioMime = mimeMatch ? mimeMatch[1].slice(0, 80) : 'audio/webm';
-    const dayNumber = Math.min(30, Math.max(1, Number(enroll.current_day || 1)));
+    const requestedDay = Number(req.body?.dayNumber);
+    const dayNumber = Number.isFinite(requestedDay) && requestedDay >= 1 && requestedDay <= 30
+      ? Math.floor(requestedDay)
+      : Math.min(30, Math.max(1, Number(enroll.current_day || 1)));
     const now = new Date().toISOString();
 
     const subRef = db.collection('challenge_submissions').doc();
