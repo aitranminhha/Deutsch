@@ -1649,9 +1649,9 @@ app.delete('/api/admin/articles/:id', verifyBearerToken, requireAdmin, async (re
 });
 
 // ==========================================
-// ADMIN PRONUNCIATION SENTENCES (de-DE)
+// TEACHER & ADMIN PRONUNCIATION SENTENCES (de-DE)
 // ==========================================
-app.post('/api/admin/pronunciation', verifyBearerToken, requireAdmin, async (req, res) => {
+async function createPronunciationSentence(req, res) {
   try {
     const level = typeof req.body?.level === 'string' ? req.body.level.trim() : 'A1–A2 Cơ bản';
     const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
@@ -1676,12 +1676,12 @@ app.post('/api/admin/pronunciation', verifyBearerToken, requireAdmin, async (req
     const ref = await db.collection('pronunciationSentences').add(docData);
     return res.status(201).json({ id: ref.id, ...docData });
   } catch (err) {
-    console.error('POST /api/admin/pronunciation error:', err?.message || err);
+    console.error('POST pronunciation error:', err?.message || err);
     return res.status(500).json({ error: 'Không thể thêm câu luyện phát âm mới.' });
   }
-});
+}
 
-app.patch('/api/admin/pronunciation/:id', verifyBearerToken, requireAdmin, async (req, res) => {
+async function updatePronunciationSentence(req, res) {
   try {
     const ref = db.collection('pronunciationSentences').doc(req.params.id);
     const snap = await ref.get();
@@ -1706,12 +1706,12 @@ app.patch('/api/admin/pronunciation/:id', verifyBearerToken, requireAdmin, async
     await ref.update(updateData);
     return res.json({ id: ref.id, ...ex, ...updateData });
   } catch (err) {
-    console.error('PATCH /api/admin/pronunciation/:id error:', err?.message || err);
+    console.error('PATCH pronunciation error:', err?.message || err);
     return res.status(500).json({ error: 'Không thể cập nhật câu luyện phát âm.' });
   }
-});
+}
 
-app.delete('/api/admin/pronunciation/:id', verifyBearerToken, requireAdmin, async (req, res) => {
+async function deletePronunciationSentence(req, res) {
   try {
     const ref = db.collection('pronunciationSentences').doc(req.params.id);
     const snap = await ref.get();
@@ -1721,10 +1721,18 @@ app.delete('/api/admin/pronunciation/:id', verifyBearerToken, requireAdmin, asyn
     await ref.delete();
     return res.json({ ok: true, id: req.params.id });
   } catch (err) {
-    console.error('DELETE /api/admin/pronunciation/:id error:', err?.message || err);
+    console.error('DELETE pronunciation error:', err?.message || err);
     return res.status(500).json({ error: 'Không thể xóa câu luyện phát âm.' });
   }
-});
+}
+
+app.post('/api/admin/pronunciation', verifyBearerToken, requireTeacherOrAdmin, createPronunciationSentence);
+app.patch('/api/admin/pronunciation/:id', verifyBearerToken, requireTeacherOrAdmin, updatePronunciationSentence);
+app.delete('/api/admin/pronunciation/:id', verifyBearerToken, requireTeacherOrAdmin, deletePronunciationSentence);
+
+app.post('/api/teacher/pronunciation', verifyBearerToken, requireTeacherOrAdmin, createPronunciationSentence);
+app.patch('/api/teacher/pronunciation/:id', verifyBearerToken, requireTeacherOrAdmin, updatePronunciationSentence);
+app.delete('/api/teacher/pronunciation/:id', verifyBearerToken, requireTeacherOrAdmin, deletePronunciationSentence);
 
 const distDir = path.join(__dirname, 'dist');
 app.use(express.static(distDir));

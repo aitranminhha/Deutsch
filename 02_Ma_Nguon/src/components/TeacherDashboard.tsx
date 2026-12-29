@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   Users,
@@ -19,7 +20,15 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { RichTextEditor } from './RichTextEditor';
 import { auth } from '../lib/firebase';
 import { useLanguage } from '../lib/i18n';
-import type { AppView, Assignment, ClassRoom, LessonPlan, Submission, UserProfile } from '../types';
+import type {
+  AppView,
+  Assignment,
+  ClassRoom,
+  LessonPlan,
+  PronunciationSentence,
+  Submission,
+  UserProfile,
+} from '../types';
 
 interface TeacherDashboardProps {
   profile: UserProfile;
@@ -57,7 +66,7 @@ export function TeacherDashboard({
   showToast,
 }: TeacherDashboardProps) {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<'grading' | 'create' | 'lessons' | 'classes'>('grading');
+  const [tab, setTab] = useState<'grading' | 'create' | 'lessons' | 'pronunciation' | 'classes'>('grading');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'graded'>('all');
   const [scopeFilter, setScopeFilter] = useState<'mine' | 'all'>('all');
   const [gradeDrafts, setGradeDrafts] = useState<Record<string, { score?: string; feedback?: string }>>({});
@@ -137,6 +146,135 @@ export function TeacherDashboard({
       void loadLessonPlans();
     }
   }, [tab, loadLessonPlans]);
+
+  // AI Pronunciation Sentences state (de-DE)
+  const [pronunciations, setPronunciations] = useState<PronunciationSentence[]>([]);
+  const [loadingPron, setLoadingPron] = useState(false);
+  const [editingPronId, setEditingPronId] = useState<string | null>(null);
+  const [pronFilterLevel, setPronFilterLevel] = useState<string>('Tất cả');
+  const [pronForm, setPronForm] = useState({
+    level: 'A1–A2 Cơ bản',
+    text: '',
+    meaning: '',
+    tip: '',
+    order: 1,
+  });
+  const [savingPron, setSavingPron] = useState(false);
+
+  const loadPronunciations = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+    setLoadingPron(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/pronunciation/sentences', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPronunciations(data.sentences || []);
+      }
+    } catch {
+      showToast('Không thể tải danh sách câu luyện phát âm.', 'warning');
+    } finally {
+      setLoadingPron(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (tab === 'pronunciation') {
+      void loadPronunciations();
+    }
+  }, [tab, loadPronunciations]);
+
+  const handleSavePronunciation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const user = auth.currentUser;
+    if (!user || savingPron) return;
+    setSavingPron(true);
+    try {
+      const token = await user.getIdToken();
+      const url = editingPronId
+        ? `/api/teacher/pronunciation/${encodeURIComponent(editingPronId)}`
+        : '/api/teacher/pronunciation';
+      const method = editingPronId ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(pronForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Không thể lưu câu luyện phát âm.', 'warning');
+        return;
+      }
+      if (editingPronId) {
+        setPronunciations((prev) =>
+          prev
+            .map((p) => (p.id === editingPronId ? data : p))
+            .sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999))
+        );
+        showToast('Đã cập nhật câu luyện phát âm tiếng Đức!');
+      } else {
+        setPronunciations((prev) =>
+          [...prev, data].sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999))
+        );
+        showToast('Đã thêm câu luyện phát âm tiếng Đức mới!');
+      }
+      setEditingPronId(null);
+      setPronForm({
+        level: 'A1–A2 Cơ bản',
+        text: '',
+        meaning: '',
+        tip: '',
+        order: pronunciations.length + 2,
+      });
+    } catch {
+      showToast('Lỗi kết nối khi lưu câu luyện phát âm.', 'warning');
+    } finally {
+      setSavingPron(false);
+    }
+  };
+
+  const handleDeletePronunciation = async (id: string) => {
+    const user = auth.currentUser;
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/teacher/pronunciation/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setPronunciations((prev) => prev.filter((p) => p.id !== id));
+        if (editingPronId === id) {
+          setEditingPronId(null);
+          setPronForm({ level: 'A1–A2 Cơ bản', text: '', meaning: '', tip: '', order: 1 });
+        }
+        showToast('Đã xóa câu luyện phát âm.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'Không thể xóa câu luyện phát âm.', 'warning');
+      }
+    } catch {
+      showToast('Không thể xóa câu luyện phát âm.', 'warning');
+    }
+  };
+
+  const handlePreviewPronunciation = (text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      showToast('Trình duyệt không hỗ trợ phát giọng mẫu de-DE.', 'warning');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'de-DE';
+    utter.rate = 0.88;
+    const voices = window.speechSynthesis.getVoices();
+    const deVoice = voices.find((v) => v.lang.toLowerCase().startsWith('de'));
+    if (deVoice) utter.voice = deVoice;
+    window.speechSynthesis.speak(utter);
+  };
 
   const canGradeSubmission = (sub: Submission) => {
     if (profile.role === 'ADMIN') return true;
@@ -575,6 +713,16 @@ export function TeacherDashboard({
           >
             <FileText className={`h-4 w-4 ${tab === 'lessons' ? 'text-[#FFCE00]' : ''}`} />{' '}
             {t('Soạn giáo án', 'Unterrichtsplanung')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('pronunciation')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              tab === 'pronunciation' ? 'bg-[#DD0000] text-white' : 'text-zinc-300 hover:bg-zinc-800'
+            }`}
+          >
+            <Sparkles className={`h-4 w-4 ${tab === 'pronunciation' ? 'text-[#FFCE00]' : ''}`} />{' '}
+            {t('Luyện phát âm AI (de-DE)', 'KI-Aussprache (de-DE)')}
           </button>
           <button
             type="button"
@@ -1518,6 +1666,202 @@ export function TeacherDashboard({
                   {creatingClass ? 'Đang tạo lớp...' : '+ Thêm lớp học mới'}
                 </button>
               </form>
+            </div>
+          </div>
+        )}
+
+        {tab === 'pronunciation' && (
+          <div className="max-w-5xl mx-auto grid lg:grid-cols-3 gap-6 animate-de-fade">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm h-fit">
+              <h2 className="text-lg font-extrabold text-[#111827] mb-1 flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-[#DD0000]" />
+                {editingPronId ? 'Chỉnh sửa câu luyện phát âm' : 'Soạn câu luyện phát âm (de-DE)'}
+              </h2>
+              <p className="text-xs text-zinc-500 mb-4">
+                Giáo viên có thể thêm, sửa, xóa câu mẫu; dữ liệu đồng bộ ngay sang phòng Luyện phát âm AI của Học viên.
+              </p>
+              <form onSubmit={handleSavePronunciation} className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Cấp độ *</label>
+                    <select
+                      aria-label="Chọn cấp độ câu luyện phát âm"
+                      value={pronForm.level}
+                      onChange={(e) => setPronForm({ ...pronForm, level: e.target.value })}
+                      className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm bg-white outline-none"
+                    >
+                      <option value="A1–A2 Cơ bản">A1–A2 Cơ bản</option>
+                      <option value="B1 Trung cấp">B1 Trung cấp</option>
+                      <option value="B2 Nâng cao">B2 Nâng cao</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1">Thứ tự</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={9999}
+                      value={pronForm.order}
+                      onChange={(e) => setPronForm({ ...pronForm, order: Number(e.target.value) })}
+                      className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Câu tiếng Đức (de-DE) *</label>
+                  <textarea
+                    rows={2}
+                    required
+                    placeholder="VD: Guten Morgen, wie geht es Ihnen heute?"
+                    value={pronForm.text}
+                    onChange={(e) => setPronForm({ ...pronForm, text: e.target.value })}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2 text-sm outline-none focus:border-[#111827]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Nghĩa tiếng Việt *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="VD: Chào buổi sáng, hôm nay Ngài/Bạn có khỏe không?"
+                    value={pronForm.meaning}
+                    onChange={(e) => setPronForm({ ...pronForm, meaning: e.target.value })}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2 text-sm outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1">Mẹo phát âm (ä, ö, ü, ß, nhịp câu)</label>
+                  <textarea
+                    rows={2}
+                    placeholder="VD: Chu tròn môi khi đọc ö và kéo dài nguyên âm..."
+                    value={pronForm.tip}
+                    onChange={(e) => setPronForm({ ...pronForm, tip: e.target.value })}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2 text-sm outline-none"
+                  />
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={savingPron}
+                    className="flex-1 rounded-xl bg-[#DD0000] hover:bg-[#DC2626] disabled:opacity-60 text-white font-bold py-2.5 text-sm cursor-pointer"
+                  >
+                    {savingPron ? 'Đang lưu...' : editingPronId ? 'Cập nhật câu' : 'Thêm câu mới'}
+                  </button>
+                  {editingPronId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPronId(null);
+                        setPronForm({
+                          level: 'A1–A2 Cơ bản',
+                          text: '',
+                          meaning: '',
+                          tip: '',
+                          order: pronunciations.length + 1,
+                        });
+                      }}
+                      className="rounded-xl border border-zinc-300 px-3 py-2 text-xs font-semibold cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+
+            <div className="lg:col-span-2 bg-white rounded-2xl border border-zinc-200 p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-lg font-extrabold text-[#111827]">
+                  Ngân hàng câu Luyện phát âm AI Tiếng Đức ({pronunciations.length})
+                </h2>
+                <div className="flex flex-wrap gap-1.5">
+                  {['Tất cả', 'A1–A2 Cơ bản', 'B1 Trung cấp', 'B2 Nâng cao'].map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setPronFilterLevel(lvl)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                        pronFilterLevel === lvl
+                          ? 'bg-[#111827] text-[#FFCE00]'
+                          : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                      }`}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {loadingPron ? (
+                <p className="text-sm text-zinc-500 py-8 text-center">Đang tải danh sách câu luyện phát âm...</p>
+              ) : (
+                <div className="space-y-3">
+                  {pronunciations
+                    .filter((p) => pronFilterLevel === 'Tất cả' || p.level === pronFilterLevel)
+                    .map((p) => (
+                      <div
+                        key={p.id}
+                        className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 flex flex-wrap items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <span className="inline-block rounded-full bg-[#111827] text-[#FFCE00] px-2.5 py-0.5 text-[11px] font-bold">
+                              {p.level}
+                            </span>
+                            {typeof p.order === 'number' && (
+                              <span className="text-[11px] font-semibold text-zinc-400">#{p.order}</span>
+                            )}
+                          </div>
+                          <p className="font-extrabold text-zinc-900 text-sm sm:text-base">{p.text}</p>
+                          <p className="text-xs text-zinc-600 mt-0.5">{p.meaning}</p>
+                          {p.tip && (
+                            <p className="text-xs text-[#B91C1C] mt-1 font-medium">
+                              Mẹo: {p.tip}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewPronunciation(p.text)}
+                            className="text-xs font-bold text-[#111827] hover:text-[#DD0000] inline-flex items-center gap-1 cursor-pointer"
+                            title="Nghe mẫu giọng Đức (de-DE)"
+                          >
+                            <Volume2 className="h-3.5 w-3.5" /> Nghe mẫu
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingPronId(p.id);
+                              setPronForm({
+                                level: p.level || 'A1–A2 Cơ bản',
+                                text: p.text,
+                                meaning: p.meaning,
+                                tip: p.tip || '',
+                                order: p.order ?? 1,
+                              });
+                            }}
+                            className="text-xs font-bold text-[#111827] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" /> Sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeletePronunciation(p.id)}
+                            className="text-xs font-bold text-red-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Xóa
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  {pronunciations.filter((p) => pronFilterLevel === 'Tất cả' || p.level === pronFilterLevel).length === 0 && (
+                    <p className="text-sm text-zinc-500 text-center py-8">
+                      Chưa có câu luyện phát âm nào ở cấp độ này.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
