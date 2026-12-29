@@ -86,6 +86,26 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /challenge_prompts/{promptId} {
+      allow read, write: if false;
+    }
+
+    match /challenge_enrollments/{userId} {
+      allow read, write: if false;
+    }
+
+    match /challenge_submissions/{submissionId} {
+      allow read, write: if false;
+    }
+
+    match /challenge_audio/{submissionId} {
+      allow read, write: if false;
+    }
+
+    match /challenge_badges/{badgeId} {
+      allow read, write: if false;
+    }
+
     match /honorStudents/{honorId} {
       allow read, write: if false;
     }

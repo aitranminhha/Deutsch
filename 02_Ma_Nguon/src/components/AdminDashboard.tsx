@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DeutschLogo } from './DeutschLogo';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ChallengeManager } from './ChallengeManager';
 import { auth } from '../lib/firebase';
 import { useLanguage } from '../lib/i18n';
 import type {
@@ -50,7 +51,7 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const { t } = useLanguage();
   const [tab, setTab] = useState<
-    'consultations' | 'users' | 'courses' | 'honors' | 'articles' | 'pronunciation' | 'payment'
+    'consultations' | 'users' | 'courses' | 'honors' | 'articles' | 'pronunciation' | 'challenge30' | 'payment'
   >('consultations');
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -677,6 +678,7 @@ export function AdminDashboard({
               { id: 'honors', label: `${t('Vinh danh', 'Bestenliste')} (${honors.length})` },
               { id: 'articles', label: `${t('Tin tức & Góc học tập', 'Lernblog')} (${articles.length})` },
               { id: 'pronunciation', label: `${t('Luyện phát âm AI (de-DE)', 'KI-Aussprache (de-DE)')} (${pronunciations.length})` },
+              { id: 'challenge30', label: t('Thử thách 30 ngày', '30-Tage Challenge') },
               { id: 'payment', label: `${t('VietQR & Học phí', 'VietQR & Gebühren')} (${orders.length})` },
             ].map((item) => (
               <button
@@ -1762,6 +1764,8 @@ export function AdminDashboard({
             </div>
           </div>
         )}
+
+        {tab === 'challenge30' && <ChallengeManager showToast={showToast} />}
       </main>
     </div>
   );

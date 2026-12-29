@@ -17,6 +17,7 @@ import {
   PRONUNCIATION_SENTENCES,
   SEED_HONOR_STUDENTS,
   SEED_LESSON_PLANS,
+  CHALLENGE_PROMPTS,
 } from './seedData.js';
 import { scorePronunciation } from './pronunciationScore.js';
 
@@ -60,6 +61,7 @@ async function ensureSeeded() {
           name: 'pronunciationSentences',
           items: PRONUNCIATION_SENTENCES.map((s, idx) => ({ ...s, order: idx + 1 })),
         },
+        { name: 'challenge_prompts', items: CHALLENGE_PROMPTS },
       ];
 
       for (const col of checks) {
@@ -1733,6 +1735,496 @@ app.delete('/api/admin/pronunciation/:id', verifyBearerToken, requireTeacherOrAd
 app.post('/api/teacher/pronunciation', verifyBearerToken, requireTeacherOrAdmin, createPronunciationSentence);
 app.patch('/api/teacher/pronunciation/:id', verifyBearerToken, requireTeacherOrAdmin, updatePronunciationSentence);
 app.delete('/api/teacher/pronunciation/:id', verifyBearerToken, requireTeacherOrAdmin, deletePronunciationSentence);
+
+// ==========================================
+// 30-DAY GERMAN SPEAKING CHALLENGE (Asia/Ho_Chi_Minh UTC+7)
+// ==========================================
+function getVnDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+function getVnHour(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value || 12);
+  return Number.isFinite(h) ? h : 12;
+}
+
+function addDaysToDateKey(dateKey, deltaDays) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+function getVnWeekMondayKey(dateKey) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dayOfWeek = dt.getUTCDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  return addDaysToDateKey(dateKey, diffToMonday);
+}
+
+function getRequiredSecondsForDay(dayNumber) {
+  if (dayNumber <= 7) return 30;
+  if (dayNumber <= 14) return 60;
+  if (dayNumber <= 21) return 90;
+  return 120;
+}
+
+function computeEarlyPercentile(vnHour) {
+  if (vnHour < 9) return 92;
+  if (vnHour < 12) return 84;
+  if (vnHour < 16) return 71;
+  if (vnHour < 20) return 54;
+  if (vnHour < 22) return 36;
+  return 18;
+}
+
+async function reconcileChallengeEnrollment(uid, requesterProfile) {
+  await ensureSeeded();
+  const todayVn = getVnDateKey();
+  const yesterdayVn = addDaysToDateKey(todayVn, -1);
+  const currentWeekMondayVn = getVnWeekMondayKey(todayVn);
+  const now = new Date().toISOString();
+
+  const enrollRef = db.collection('challenge_enrollments').doc(uid);
+  const [enrollSnap, subsSnap, badgesSnap] = await Promise.all([
+    enrollRef.get(),
+    db.collection('challenge_submissions').where('user_id', '==', uid).get(),
+    db.collection('challenge_badges').where('user_id', '==', uid).get(),
+  ]);
+
+  let submissions = subsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const badges = badgesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const byDate = new Map();
+  for (const s of submissions) {
+    if (s.submission_date) byDate.set(s.submission_date, s);
+  }
+
+  let enroll;
+  if (!enrollSnap.exists) {
+    enroll = {
+      user_id: uid,
+      display_name: requesterProfile.displayName || 'Học viên Deutsch',
+      avatar_url: requesterProfile.avatarUrl || '/avatars/avatar-1.svg',
+      start_date: todayVn,
+      current_day: 1,
+      current_streak: 0,
+      longest_streak: 0,
+      freeze_tickets_left: 1,
+      last_freeze_reset_at: currentWeekMondayVn,
+      last_reconciled_date: yesterdayVn,
+      today_submitted_date: '',
+      updated_at: now,
+    };
+    await enrollRef.set(enroll);
+  } else {
+    enroll = { ...enrollSnap.data() };
+    let dirty = false;
+
+    if (requesterProfile.displayName && enroll.display_name !== requesterProfile.displayName) {
+      enroll.display_name = requesterProfile.displayName;
+      dirty = true;
+    }
+
+    const startReconcileFrom = enroll.last_reconciled_date
+      ? addDaysToDateKey(enroll.last_reconciled_date, 1)
+      : enroll.start_date || todayVn;
+
+    let cursor = startReconcileFrom;
+    let guard = 0;
+    while (cursor <= yesterdayVn && guard < 120) {
+      guard += 1;
+      const cursorWeek = getVnWeekMondayKey(cursor);
+      if (!enroll.last_freeze_reset_at || enroll.last_freeze_reset_at < cursorWeek) {
+        enroll.freeze_tickets_left = 1;
+        enroll.last_freeze_reset_at = cursorWeek;
+        dirty = true;
+      }
+
+      if (!byDate.has(cursor) && Number(enroll.current_streak || 0) > 0) {
+        if (Number(enroll.freeze_tickets_left || 0) > 0) {
+          enroll.freeze_tickets_left = Number(enroll.freeze_tickets_left) - 1;
+          const frozenDoc = {
+            user_id: uid,
+            student_name: enroll.display_name || 'Học viên Deutsch',
+            day_number: Number(enroll.current_day || 1),
+            submission_date: cursor,
+            audio_storage_key: '',
+            duration_seconds: 0,
+            status: 'FROZEN',
+            teacher_feedback: '',
+            reviewed_by: '',
+            reviewed_at: '',
+            created_at: now,
+          };
+          const frozenRef = await db.collection('challenge_submissions').add(frozenDoc);
+          const createdFrozen = { id: frozenRef.id, ...frozenDoc };
+          submissions.push(createdFrozen);
+          byDate.set(cursor, createdFrozen);
+          dirty = true;
+        } else {
+          enroll.current_streak = 0;
+          dirty = true;
+        }
+      }
+      enroll.last_reconciled_date = cursor;
+      dirty = true;
+      cursor = addDaysToDateKey(cursor, 1);
+    }
+
+    if (!enroll.last_freeze_reset_at || enroll.last_freeze_reset_at < currentWeekMondayVn) {
+      enroll.freeze_tickets_left = 1;
+      enroll.last_freeze_reset_at = currentWeekMondayVn;
+      dirty = true;
+    }
+
+    const submittedCount = submissions.filter((s) => s.status === 'SUBMITTED').length;
+    const submittedToday = byDate.get(todayVn)?.status === 'SUBMITTED';
+    const nextDay = Math.min(30, Math.max(1, submittedCount + (submittedToday ? 0 : 1)));
+    if (enroll.current_day !== nextDay) {
+      enroll.current_day = nextDay;
+      dirty = true;
+    }
+    if (submittedToday && enroll.today_submitted_date !== todayVn) {
+      enroll.today_submitted_date = todayVn;
+      dirty = true;
+    }
+
+    if (dirty) {
+      enroll.updated_at = now;
+      await enrollRef.set(enroll, { merge: true });
+    }
+  }
+
+  submissions.sort((a, b) => String(b.submission_date || '').localeCompare(String(a.submission_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+
+  return { enroll, submissions, badges, todayVn };
+}
+
+app.get('/api/challenge/me', verifyBearerToken, async (req, res) => {
+  try {
+    const requester = await getRequesterProfile(req);
+    const { enroll, submissions, badges, todayVn } = await reconcileChallengeEnrollment(req.user.uid, requester);
+
+    const promptsSnap = await db.collection('challenge_prompts').get();
+    const prompts = promptsSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Number(a.day_number || 0) - Number(b.day_number || 0));
+
+    const currentDay = Math.min(30, Math.max(1, Number(enroll.current_day || 1)));
+    const todayPrompt =
+      prompts.find((p) => Number(p.day_number) === currentDay) ||
+      prompts[0] || {
+        id: `day-${String(currentDay).padStart(2, '0')}`,
+        day_number: currentDay,
+        title_vi: `Thử thách Ngày ${currentDay}`,
+        prompt_vi: 'Hãy nói tiếng Đức về cảm xúc học tập của bạn hôm nay.',
+        sample_sentence_de: 'Ich spreche jeden Tag ein bisschen besser Deutsch.',
+        sample_meaning_vi: 'Mỗi ngày tôi nói tiếng Đức tốt hơn một chút.',
+        required_seconds: getRequiredSecondsForDay(currentDay),
+      };
+
+    return res.json({
+      enrollment: enroll,
+      todayPrompt: {
+        ...todayPrompt,
+        required_seconds: Number(todayPrompt.required_seconds || getRequiredSecondsForDay(currentDay)),
+      },
+      submissions,
+      badges,
+      todayVn,
+      earlyPercentile: computeEarlyPercentile(getVnHour()),
+    });
+  } catch (err) {
+    console.error('GET /api/challenge/me error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể tải dữ liệu Thử thách 30 ngày.' });
+  }
+});
+
+app.post('/api/challenge/submit', verifyBearerToken, async (req, res) => {
+  try {
+    const requester = await getRequesterProfile(req);
+    const { enroll, submissions, badges, todayVn } = await reconcileChallengeEnrollment(req.user.uid, requester);
+
+    const audioDataUrl = typeof req.body?.audioDataUrl === 'string' ? req.body.audioDataUrl.trim() : '';
+    const durationSeconds = Math.max(1, Math.min(300, Math.round(Number(req.body?.durationSeconds) || 0)));
+
+    if (!audioDataUrl || !audioDataUrl.startsWith('data:audio/')) {
+      return res.status(400).json({ error: 'Vui lòng ghi âm hoặc tải lên tệp âm thanh hợp lệ (mp3, m4a, wav, webm).' });
+    }
+    if (audioDataUrl.length > 960000) {
+      return res.status(400).json({ error: 'Tệp ghi âm vượt quá giới hạn (~700KB). Vui lòng ghi âm ngắn gọn hơn hoặc dùng tệp nén m4a/mp3.' });
+    }
+
+    const mimeMatch = audioDataUrl.match(/^data:(audio\/[^;]+);base64,/);
+    const audioMime = mimeMatch ? mimeMatch[1].slice(0, 80) : 'audio/webm';
+    const dayNumber = Math.min(30, Math.max(1, Number(enroll.current_day || 1)));
+    const now = new Date().toISOString();
+
+    const subRef = db.collection('challenge_submissions').doc();
+    const audioStorageKey = `challenge_audio/${subRef.id}`;
+
+    const subData = {
+      user_id: req.user.uid,
+      student_name: requester.displayName || 'Học viên Deutsch',
+      day_number: dayNumber,
+      submission_date: todayVn,
+      audio_storage_key: audioStorageKey,
+      audio_mime: audioMime,
+      duration_seconds: durationSeconds,
+      status: 'SUBMITTED',
+      teacher_feedback: '',
+      reviewed_by: '',
+      reviewed_at: '',
+      created_at: now,
+    };
+
+    const batch = db.batch();
+    batch.set(subRef, subData);
+    batch.set(db.collection('challenge_audio').doc(subRef.id), {
+      user_id: req.user.uid,
+      submission_id: subRef.id,
+      mime: audioMime,
+      data: audioDataUrl,
+      duration_seconds: durationSeconds,
+      created_at: now,
+    });
+
+    const alreadySubmittedToday = submissions.some(
+      (s) => s.submission_date === todayVn && s.status === 'SUBMITTED'
+    );
+    const nextStreak = alreadySubmittedToday
+      ? Math.max(1, Number(enroll.current_streak || 1))
+      : Number(enroll.current_streak || 0) + 1;
+    const nextLongest = Math.max(Number(enroll.longest_streak || 0), nextStreak);
+    const nextDay = Math.min(30, dayNumber);
+
+    const enrollUpdate = {
+      current_streak: nextStreak,
+      longest_streak: nextLongest,
+      current_day: nextDay,
+      today_submitted_date: todayVn,
+      updated_at: now,
+    };
+    batch.set(db.collection('challenge_enrollments').doc(req.user.uid), enrollUpdate, { merge: true });
+
+    const existingBadgeCodes = new Set(badges.map((b) => b.badge_code));
+    const newlyEarnedBadges = [];
+    for (const milestone of [
+      { days: 7, code: 'DAY_7' },
+      { days: 14, code: 'DAY_14' },
+      { days: 30, code: 'DAY_30' },
+    ]) {
+      if (nextStreak >= milestone.days && !existingBadgeCodes.has(milestone.code)) {
+        const badgeId = `${req.user.uid}_${milestone.code}`;
+        const badgeDoc = {
+          user_id: req.user.uid,
+          badge_code: milestone.code,
+          earned_at: now,
+        };
+        batch.set(db.collection('challenge_badges').doc(badgeId), badgeDoc);
+        newlyEarnedBadges.push({ id: badgeId, ...badgeDoc });
+      }
+    }
+
+    await batch.commit();
+
+    return res.status(201).json({
+      submission: { id: subRef.id, ...subData },
+      enrollment: { ...enroll, ...enrollUpdate },
+      newlyEarnedBadges,
+      earlyPercentile: computeEarlyPercentile(getVnHour()),
+    });
+  } catch (err) {
+    console.error('POST /api/challenge/submit error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể lưu bài nộp Thử thách 30 ngày.' });
+  }
+});
+
+app.get('/api/challenge/leaderboard', verifyBearerToken, async (_req, res) => {
+  try {
+    await ensureSeeded();
+    const todayVn = getVnDateKey();
+    const [enrollSnap, badgesSnap] = await Promise.all([
+      db.collection('challenge_enrollments').get(),
+      db.collection('challenge_badges').get(),
+    ]);
+
+    const badgeMap = new Map();
+    for (const d of badgesSnap.docs) {
+      const b = d.data();
+      if (!badgeMap.has(b.user_id)) badgeMap.set(b.user_id, new Set());
+      badgeMap.get(b.user_id).add(b.badge_code);
+    }
+
+    const leaderboard = enrollSnap.docs
+      .map((d) => {
+        const e = d.data();
+        const set = badgeMap.get(e.user_id) || new Set();
+        const highestBadge = set.has('DAY_30')
+          ? 'DAY_30'
+          : set.has('DAY_14')
+          ? 'DAY_14'
+          : set.has('DAY_7')
+          ? 'DAY_7'
+          : null;
+        return {
+          user_id: e.user_id,
+          display_name: e.display_name || 'Học viên Deutsch',
+          avatar_url: e.avatar_url || '/avatars/avatar-1.svg',
+          current_streak: Number(e.current_streak || 0),
+          longest_streak: Number(e.longest_streak || 0),
+          highest_badge: highestBadge,
+          submitted_today: e.today_submitted_date === todayVn,
+        };
+      })
+      .sort((a, b) => (b.current_streak - a.current_streak) || (b.longest_streak - a.longest_streak));
+
+    return res.json({ leaderboard, todayVn });
+  } catch (err) {
+    console.error('GET /api/challenge/leaderboard error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể tải bảng xếp hạng.' });
+  }
+});
+
+app.get('/api/challenge/submissions/:id/audio', verifyBearerToken, async (req, res) => {
+  try {
+    const subId = req.params.id;
+    const subSnap = await db.collection('challenge_submissions').doc(subId).get();
+    if (!subSnap.exists) {
+      return res.status(404).json({ error: 'Không tìm thấy bài nộp.' });
+    }
+    const sub = subSnap.data();
+
+    const requester = await getRequesterProfile(req);
+    const isOwner = sub.user_id === req.user.uid;
+    const isStaff = requester.role === 'TEACHER' || requester.role === 'ADMIN';
+    if (!isOwner && !isStaff) {
+      return res.status(403).json({ error: 'Bạn không có quyền nghe bản ghi âm riêng tư của học viên khác.' });
+    }
+
+    const audioSnap = await db.collection('challenge_audio').doc(subId).get();
+    if (!audioSnap.exists) {
+      return res.status(404).json({ error: 'Bản ghi âm không tồn tại hoặc ngày này sử dụng Vé đóng băng.' });
+    }
+    const audioDoc = audioSnap.data();
+    const rawDataUrl = String(audioDoc.data || '');
+    const commaIdx = rawDataUrl.indexOf(',');
+    if (commaIdx === -1) {
+      return res.status(500).json({ error: 'Dữ liệu âm thanh không hợp lệ.' });
+    }
+    const base64Body = rawDataUrl.slice(commaIdx + 1);
+    const buffer = Buffer.from(base64Body, 'base64');
+
+    res.setHeader('Content-Type', audioDoc.mime || 'audio/webm');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Length', String(buffer.length));
+    return res.send(buffer);
+  } catch (err) {
+    console.error('GET /api/challenge/submissions/:id/audio error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể phát bản ghi âm.' });
+  }
+});
+
+app.get('/api/challenge/teacher/prompts', verifyBearerToken, requireTeacherOrAdmin, async (_req, res) => {
+  try {
+    await ensureSeeded();
+    const snap = await db.collection('challenge_prompts').get();
+    const prompts = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Number(a.day_number || 0) - Number(b.day_number || 0));
+    return res.json({ prompts });
+  } catch (err) {
+    console.error('GET /api/challenge/teacher/prompts error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể tải danh sách đề bài 30 ngày.' });
+  }
+});
+
+app.patch('/api/challenge/teacher/prompts/:dayNumber', verifyBearerToken, requireTeacherOrAdmin, async (req, res) => {
+  try {
+    const dayNumber = Math.max(1, Math.min(30, Math.floor(Number(req.params.dayNumber) || 1)));
+    const docId = `day-${String(dayNumber).padStart(2, '0')}`;
+    const ref = db.collection('challenge_prompts').doc(docId);
+    const snap = await ref.get();
+    const existing = snap.exists ? snap.data() : {};
+
+    const title_vi = typeof req.body?.title_vi === 'string' ? req.body.title_vi.trim().slice(0, 200) : existing.title_vi || `Ngày ${dayNumber}`;
+    const prompt_vi = typeof req.body?.prompt_vi === 'string' ? req.body.prompt_vi.trim().slice(0, 1000) : existing.prompt_vi || '';
+    const sample_sentence_de = typeof req.body?.sample_sentence_de === 'string' ? req.body.sample_sentence_de.trim().slice(0, 600) : existing.sample_sentence_de || '';
+    const sample_meaning_vi = typeof req.body?.sample_meaning_vi === 'string' ? req.body.sample_meaning_vi.trim().slice(0, 600) : existing.sample_meaning_vi || '';
+    const required_seconds = Number(req.body?.required_seconds) > 0
+      ? Math.max(15, Math.min(300, Math.round(Number(req.body.required_seconds))))
+      : getRequiredSecondsForDay(dayNumber);
+
+    if (!title_vi || !prompt_vi || !sample_sentence_de) {
+      return res.status(400).json({ error: 'Vui lòng nhập đầy đủ tiêu đề, đề bài và câu mẫu tiếng Đức.' });
+    }
+
+    const updated = {
+      day_number: dayNumber,
+      title_vi,
+      prompt_vi,
+      sample_sentence_de,
+      sample_meaning_vi,
+      required_seconds,
+      updated_at: new Date().toISOString(),
+    };
+    await ref.set(updated, { merge: true });
+    return res.json({ id: docId, ...updated });
+  } catch (err) {
+    console.error('PATCH /api/challenge/teacher/prompts/:dayNumber error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể cập nhật đề bài thử thách.' });
+  }
+});
+
+app.get('/api/challenge/teacher/submissions', verifyBearerToken, requireTeacherOrAdmin, async (_req, res) => {
+  try {
+    await ensureSeeded();
+    const snap = await db.collection('challenge_submissions').get();
+    const submissions = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    return res.json({ submissions });
+  } catch (err) {
+    console.error('GET /api/challenge/teacher/submissions error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể tải danh sách bài nộp thử thách.' });
+  }
+});
+
+app.patch('/api/challenge/teacher/submissions/:id/feedback', verifyBearerToken, requireTeacherOrAdmin, async (req, res) => {
+  try {
+    const ref = db.collection('challenge_submissions').doc(req.params.id);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Không tìm thấy bài nộp thử thách.' });
+    }
+    const feedback = typeof req.body?.teacher_feedback === 'string' ? req.body.teacher_feedback.trim().slice(0, 2000) : '';
+    if (!feedback) {
+      return res.status(400).json({ error: 'Vui lòng nhập nội dung góp ý cho học viên.' });
+    }
+    const requester = await getRequesterProfile(req);
+    const now = new Date().toISOString();
+    const updateData = {
+      teacher_feedback: feedback,
+      reviewed_by: requester.displayName || 'Giáo viên Deutsch',
+      reviewed_at: now,
+    };
+    await ref.update(updateData);
+    return res.json({ id: ref.id, ...snap.data(), ...updateData });
+  } catch (err) {
+    console.error('PATCH /api/challenge/teacher/submissions/:id/feedback error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể lưu góp ý cho bài nộp.' });
+  }
+});
 
 const distDir = path.join(__dirname, 'dist');
 app.use(express.static(distDir));

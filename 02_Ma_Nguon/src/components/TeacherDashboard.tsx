@@ -4,6 +4,7 @@ import {
   Download,
   Edit3,
   FileText,
+  Flame,
   GraduationCap,
   LogOut,
   Pencil,
@@ -18,6 +19,7 @@ import {
 import { DeutschLogo } from './DeutschLogo';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { RichTextEditor } from './RichTextEditor';
+import { ChallengeManager } from './ChallengeManager';
 import { auth } from '../lib/firebase';
 import { useLanguage } from '../lib/i18n';
 import type {
@@ -66,7 +68,7 @@ export function TeacherDashboard({
   showToast,
 }: TeacherDashboardProps) {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<'grading' | 'create' | 'lessons' | 'pronunciation' | 'classes'>('grading');
+  const [tab, setTab] = useState<'grading' | 'create' | 'lessons' | 'pronunciation' | 'challenge30' | 'classes'>('grading');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'graded'>('all');
   const [scopeFilter, setScopeFilter] = useState<'mine' | 'all'>('all');
   const [gradeDrafts, setGradeDrafts] = useState<Record<string, { score?: string; feedback?: string }>>({});
@@ -723,6 +725,16 @@ export function TeacherDashboard({
           >
             <Sparkles className={`h-4 w-4 ${tab === 'pronunciation' ? 'text-[#FFCE00]' : ''}`} />{' '}
             {t('Luyện phát âm AI (de-DE)', 'KI-Aussprache (de-DE)')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('challenge30')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              tab === 'challenge30' ? 'bg-[#DD0000] text-white' : 'text-zinc-300 hover:bg-zinc-800'
+            }`}
+          >
+            <Flame className={`h-4 w-4 ${tab === 'challenge30' ? 'text-[#FFCE00]' : ''}`} />{' '}
+            {t('Thử thách nói 30 ngày', '30-Tage Sprech-Challenge')}
           </button>
           <button
             type="button"
@@ -1863,6 +1875,12 @@ export function TeacherDashboard({
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {tab === 'challenge30' && (
+          <div className="max-w-5xl mx-auto">
+            <ChallengeManager showToast={showToast} />
           </div>
         )}
       </main>

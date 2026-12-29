@@ -215,6 +215,78 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["name", "phone", "course", "status", "createdAt"]
+    },
+    "ChallengePrompt": {
+      "title": "ChallengePrompt",
+      "description": "Daily prompt for the 30-day German speaking challenge",
+      "type": "object",
+      "properties": {
+        "day_number": { "type": "number" },
+        "title_vi": { "type": "string", "maxLength": 200 },
+        "prompt_vi": { "type": "string", "maxLength": 1000 },
+        "sample_sentence_de": { "type": "string", "maxLength": 600 },
+        "sample_meaning_vi": { "type": "string", "maxLength": 600 },
+        "required_seconds": { "type": "number" }
+      },
+      "required": ["day_number", "title_vi", "prompt_vi", "sample_sentence_de", "required_seconds"]
+    },
+    "ChallengeEnrollment": {
+      "title": "ChallengeEnrollment",
+      "description": "Student streak and weekly freeze ticket state (Asia/Ho_Chi_Minh)",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "maxLength": 128 },
+        "start_date": { "type": "string", "maxLength": 16 },
+        "current_day": { "type": "number" },
+        "current_streak": { "type": "number" },
+        "longest_streak": { "type": "number" },
+        "freeze_tickets_left": { "type": "number" },
+        "last_freeze_reset_at": { "type": "string", "maxLength": 16 }
+      },
+      "required": ["user_id", "start_date", "current_day", "current_streak", "freeze_tickets_left"]
+    },
+    "ChallengeSubmission": {
+      "title": "ChallengeSubmission",
+      "description": "Daily speaking challenge submission or FROZEN streak preservation record",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "maxLength": 128 },
+        "day_number": { "type": "number" },
+        "submission_date": { "type": "string", "maxLength": 16 },
+        "audio_storage_key": { "type": "string", "maxLength": 200 },
+        "duration_seconds": { "type": "number" },
+        "status": { "type": "string", "pattern": "^(SUBMITTED|FROZEN)$" },
+        "teacher_feedback": { "type": "string", "maxLength": 2000 },
+        "reviewed_by": { "type": "string", "maxLength": 120 },
+        "reviewed_at": { "type": "string", "maxLength": 64 },
+        "created_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["user_id", "day_number", "submission_date", "status", "created_at"]
+    },
+    "ChallengeAudio": {
+      "title": "ChallengeAudio",
+      "description": "Server-only private audio payload for 30-day speaking challenge",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "maxLength": 128 },
+        "submission_id": { "type": "string", "maxLength": 128 },
+        "mime": { "type": "string", "maxLength": 80 },
+        "data": { "type": "string", "maxLength": 960000 },
+        "duration_seconds": { "type": "number" },
+        "created_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["user_id", "submission_id", "mime", "data", "created_at"]
+    },
+    "ChallengeBadge": {
+      "title": "ChallengeBadge",
+      "description": "Earned milestone badges (DAY_7, DAY_14, DAY_30)",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "maxLength": 128 },
+        "badge_code": { "type": "string", "pattern": "^(DAY_7|DAY_14|DAY_30)$" },
+        "earned_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["user_id", "badge_code", "earned_at"]
     }
   },
   "firestore": {
@@ -273,6 +345,26 @@
     "/consultations/{consultationId}": {
       "schema": "Consultation",
       "description": "Public consultation inquiries written by server API and managed by admins"
+    },
+    "/challenge_prompts/{promptId}": {
+      "schema": "ChallengePrompt",
+      "description": "30-day German speaking challenge prompts (day 1..30)"
+    },
+    "/challenge_enrollments/{userId}": {
+      "schema": "ChallengeEnrollment",
+      "description": "Student streak, current day, and weekly freeze ticket state (Asia/Ho_Chi_Minh)"
+    },
+    "/challenge_submissions/{submissionId}": {
+      "schema": "ChallengeSubmission",
+      "description": "Student speaking challenge submissions (SUBMITTED / FROZEN) and teacher feedback"
+    },
+    "/challenge_audio/{submissionId}": {
+      "schema": "ChallengeAudio",
+      "description": "Server-only private audio recordings for 30-day speaking challenge"
+    },
+    "/challenge_badges/{badgeId}": {
+      "schema": "ChallengeBadge",
+      "description": "Earned milestone badges (DAY_7, DAY_14, DAY_30)"
     }
   }
 }

@@ -24,6 +24,7 @@ import { DeutschLogo } from './DeutschLogo';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { SpeakingRecorder, type RecordedAudioPayload } from './SpeakingRecorder';
 import { PronunciationLab } from './PronunciationLab';
+import { SpeakingChallenge30 } from './SpeakingChallenge30';
 import { CheckoutModal } from './CheckoutModal';
 import { auth } from '../lib/firebase';
 import { useLanguage } from '../lib/i18n';
@@ -49,7 +50,7 @@ interface StudentDashboardProps {
   honors: HonorStudent[];
   mySubmissions: Submission[];
   myAttempts: ExamAttempt[];
-  initialTab?: 'overview' | 'homework' | 'exam' | 'pronunciation' | 'grades' | 'tuition';
+  initialTab?: 'overview' | 'homework' | 'exam' | 'pronunciation' | 'challenge30' | 'grades' | 'tuition';
   onSwitchView: (view: AppView) => void;
   onSignOut: () => void;
   showToast: (msg: string, type?: 'success' | 'warning') => void;
@@ -69,9 +70,9 @@ export function StudentDashboard({
   showToast,
 }: StudentDashboardProps) {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<'overview' | 'homework' | 'exam' | 'pronunciation' | 'grades' | 'tuition'>(
-    initialTab
-  );
+  const [tab, setTab] = useState<
+    'overview' | 'homework' | 'exam' | 'pronunciation' | 'challenge30' | 'grades' | 'tuition'
+  >(initialTab);
   const visibleAssignments = useMemo(() => {
     if (!profile.enrolledClassId) return assignments;
     return assignments.filter(
@@ -315,6 +316,7 @@ export function StudentDashboard({
             { id: 'homework', label: t('Bài tập về nhà', 'Hausaufgaben'), icon: ClipboardList },
             { id: 'exam', label: t('Kỳ thi trực tuyến', 'Online-Prüfungen'), icon: Trophy },
             { id: 'pronunciation', label: t('Luyện phát âm AI (de-DE)', 'KI-Aussprache (de-DE)'), icon: Sparkles },
+            { id: 'challenge30', label: t('Thử thách nói 30 ngày', '30-Tage Sprech-Challenge'), icon: Flame },
             { id: 'grades', label: t('Bảng điểm cá nhân', 'Meine Noten'), icon: BarChart3 },
             { id: 'tuition', label: t('Học phí & Thanh toán', 'Gebühren & VietQR'), icon: CreditCard },
           ].map((item) => (
@@ -820,6 +822,10 @@ export function StudentDashboard({
         )}
 
         {tab === 'pronunciation' && <PronunciationLab showToast={showToast} />}
+
+        {tab === 'challenge30' && (
+          <SpeakingChallenge30 currentUserId={profile.uid} showToast={showToast} />
+        )}
 
         {tab === 'tuition' && (
           <div className="max-w-5xl mx-auto space-y-6 animate-de-fade">

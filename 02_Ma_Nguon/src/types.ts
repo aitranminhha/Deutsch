@@ -229,3 +229,63 @@ export interface AdminStats {
   totalExamAttempts: number;
   awaitingOrders?: number;
 }
+
+export type ChallengeBadgeCode = 'DAY_7' | 'DAY_14' | 'DAY_30';
+
+export interface ChallengePrompt {
+  id: string;
+  day_number: number;
+  title_vi: string;
+  prompt_vi: string;
+  sample_sentence_de: string;
+  sample_meaning_vi: string;
+  required_seconds: number;
+  updated_at?: string;
+}
+
+export interface ChallengeEnrollment {
+  user_id: string;
+  display_name?: string;
+  avatar_url?: string;
+  start_date: string;
+  current_day: number;
+  current_streak: number;
+  longest_streak: number;
+  freeze_tickets_left: number;
+  last_freeze_reset_at: string;
+  today_submitted_date?: string;
+  updated_at?: string;
+}
+
+export interface ChallengeSubmission {
+  id: string;
+  user_id: string;
+  student_name?: string;
+  day_number: number;
+  submission_date: string;
+  audio_storage_key: string;
+  audio_mime?: string;
+  duration_seconds: number;
+  status: 'SUBMITTED' | 'FROZEN';
+  teacher_feedback?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  created_at: string;
+}
+
+export interface ChallengeBadge {
+  id: string;
+  user_id: string;
+  badge_code: ChallengeBadgeCode;
+  earned_at: string;
+}
+
+export interface ChallengeLeaderboardEntry {
+  user_id: string;
+  display_name: string;
+  avatar_url: string;
+  current_streak: number;
+  longest_streak: number;
+  highest_badge: ChallengeBadgeCode | null;
+  submitted_today: boolean;
+}
