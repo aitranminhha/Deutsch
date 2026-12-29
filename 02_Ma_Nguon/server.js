@@ -56,6 +56,10 @@ async function ensureSeeded() {
         { name: 'consultations', items: SEED_CONSULTATIONS },
         { name: 'honorStudents', items: SEED_HONOR_STUDENTS },
         { name: 'lessonPlans', items: SEED_LESSON_PLANS },
+        {
+          name: 'pronunciationSentences',
+          items: PRONUNCIATION_SENTENCES.map((s, idx) => ({ ...s, order: idx + 1 })),
+        },
       ];
 
       for (const col of checks) {
@@ -1022,8 +1026,18 @@ app.delete('/api/teacher/lesson-plans/:id', verifyBearerToken, requireTeacherOrA
 // ==========================================
 // AI PRONUNCIATION LAB
 // ==========================================
-app.get('/api/pronunciation/sentences', verifyBearerToken, (_req, res) => {
-  return res.json({ sentences: PRONUNCIATION_SENTENCES });
+app.get('/api/pronunciation/sentences', verifyBearerToken, async (_req, res) => {
+  try {
+    await ensureSeeded();
+    const snap = await db.collection('pronunciationSentences').get();
+    const sentences = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (Number(a.order ?? 999) - Number(b.order ?? 999)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    return res.json({ sentences });
+  } catch (err) {
+    console.error('GET /api/pronunciation/sentences error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể tải danh sách câu luyện phát âm.' });
+  }
 });
 
 app.get('/api/pronunciation/attempts', verifyBearerToken, async (req, res) => {
@@ -1045,14 +1059,19 @@ app.get('/api/pronunciation/attempts', verifyBearerToken, async (req, res) => {
 
 app.post('/api/pronunciation/attempts', verifyBearerToken, async (req, res) => {
   try {
+    await ensureSeeded();
     const sentenceId = typeof req.body?.sentenceId === 'string' ? req.body.sentenceId.trim() : '';
     const transcript = typeof req.body?.transcript === 'string' ? req.body.transcript.trim().slice(0, 500) : '';
     const confidence = Number(req.body?.confidence);
 
-    const target = PRONUNCIATION_SENTENCES.find((s) => s.id === sentenceId);
-    if (!target) {
+    if (!sentenceId) {
+      return res.status(400).json({ error: 'Thiếu mã câu luyện phát âm.' });
+    }
+    const targetSnap = await db.collection('pronunciationSentences').doc(sentenceId).get();
+    if (!targetSnap.exists) {
       return res.status(404).json({ error: 'Không tìm thấy câu mẫu.' });
     }
+    const target = { id: targetSnap.id, ...targetSnap.data() };
     if (!transcript) {
       return res.status(400).json({ error: 'Không nhận được giọng đọc. Vui lòng thử lại.' });
     }
@@ -1295,7 +1314,7 @@ app.patch('/api/admin/orders/:id', verifyBearerToken, requireAdmin, async (req, 
 app.get('/api/admin/overview', verifyBearerToken, requireAdmin, async (_req, res) => {
   try {
     await ensureSeeded();
-    const [usersSnap, coursesSnap, consultationsSnap, submissionsSnap, assignmentsSnap, attemptsSnap, ordersSnap, classesSnap, honorsSnap, articlesSnap] =
+    const [usersSnap, coursesSnap, consultationsSnap, submissionsSnap, assignmentsSnap, attemptsSnap, ordersSnap, classesSnap, honorsSnap, articlesSnap, pronSnap] =
       await Promise.all([
         db.collection('users').get(),
         db.collection('courses').get(),
@@ -1307,6 +1326,7 @@ app.get('/api/admin/overview', verifyBearerToken, requireAdmin, async (_req, res
         db.collection('classes').get(),
         db.collection('honorStudents').orderBy('rank', 'asc').get(),
         db.collection('articles').orderBy('order', 'asc').get(),
+        db.collection('pronunciationSentences').get(),
       ]);
 
     const users = usersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -1320,6 +1340,9 @@ app.get('/api/admin/overview', verifyBearerToken, requireAdmin, async (_req, res
     const classes = classesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const honors = honorsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const articles = articlesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const pronunciationSentences = pronSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (Number(a.order ?? 999) - Number(b.order ?? 999)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 
     const pendingSubmissions = submissionsSnap.docs.filter((d) => d.data()?.status === 'pending').length;
     const newConsultations = consultations.filter((c) => c.status === 'Mới').length;
@@ -1345,6 +1368,7 @@ app.get('/api/admin/overview', verifyBearerToken, requireAdmin, async (_req, res
       classes,
       honors,
       articles,
+      pronunciationSentences,
     });
   } catch (err) {
     console.error('GET /api/admin/overview error:', err?.message || err);
@@ -1621,6 +1645,84 @@ app.delete('/api/admin/articles/:id', verifyBearerToken, requireAdmin, async (re
   } catch (err) {
     console.error('DELETE /api/admin/articles/:id error:', err?.message || err);
     return res.status(500).json({ error: 'Không thể xóa bài viết.' });
+  }
+});
+
+// ==========================================
+// ADMIN PRONUNCIATION SENTENCES (de-DE)
+// ==========================================
+app.post('/api/admin/pronunciation', verifyBearerToken, requireAdmin, async (req, res) => {
+  try {
+    const level = typeof req.body?.level === 'string' ? req.body.level.trim() : 'A1–A2 Cơ bản';
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const meaning = typeof req.body?.meaning === 'string' ? req.body.meaning.trim() : '';
+    const tip = typeof req.body?.tip === 'string' ? req.body.tip.trim() : '';
+    const order = Math.max(1, Math.min(9999, Math.floor(Number(req.body?.order) || 99)));
+
+    if (!text || !meaning) {
+      return res.status(400).json({ error: 'Vui lòng nhập đầy đủ câu tiếng Đức và nghĩa tiếng Việt.' });
+    }
+
+    const now = new Date().toISOString();
+    const docData = {
+      level: (level || 'A1–A2 Cơ bản').slice(0, 60),
+      text: text.slice(0, 500),
+      meaning: meaning.slice(0, 500),
+      tip: tip.slice(0, 500),
+      order,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const ref = await db.collection('pronunciationSentences').add(docData);
+    return res.status(201).json({ id: ref.id, ...docData });
+  } catch (err) {
+    console.error('POST /api/admin/pronunciation error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể thêm câu luyện phát âm mới.' });
+  }
+});
+
+app.patch('/api/admin/pronunciation/:id', verifyBearerToken, requireAdmin, async (req, res) => {
+  try {
+    const ref = db.collection('pronunciationSentences').doc(req.params.id);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Không tìm thấy câu luyện phát âm.' });
+    }
+    const ex = snap.data();
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 500) : ex.text;
+    const meaning = typeof req.body?.meaning === 'string' ? req.body.meaning.trim().slice(0, 500) : ex.meaning;
+    if (!text || !meaning) {
+      return res.status(400).json({ error: 'Câu tiếng Đức và nghĩa tiếng Việt không được để trống.' });
+    }
+    const order = Math.max(1, Math.min(9999, Math.floor(Number(req.body?.order ?? ex.order) || 99)));
+    const updateData = {
+      level: typeof req.body?.level === 'string' ? req.body.level.trim().slice(0, 60) || ex.level : ex.level,
+      text,
+      meaning,
+      tip: typeof req.body?.tip === 'string' ? req.body.tip.trim().slice(0, 500) : (ex.tip || ''),
+      order,
+      updatedAt: new Date().toISOString(),
+    };
+    await ref.update(updateData);
+    return res.json({ id: ref.id, ...ex, ...updateData });
+  } catch (err) {
+    console.error('PATCH /api/admin/pronunciation/:id error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể cập nhật câu luyện phát âm.' });
+  }
+});
+
+app.delete('/api/admin/pronunciation/:id', verifyBearerToken, requireAdmin, async (req, res) => {
+  try {
+    const ref = db.collection('pronunciationSentences').doc(req.params.id);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Không tìm thấy câu luyện phát âm.' });
+    }
+    await ref.delete();
+    return res.json({ ok: true, id: req.params.id });
+  } catch (err) {
+    console.error('DELETE /api/admin/pronunciation/:id error:', err?.message || err);
+    return res.status(500).json({ error: 'Không thể xóa câu luyện phát âm.' });
   }
 });
 

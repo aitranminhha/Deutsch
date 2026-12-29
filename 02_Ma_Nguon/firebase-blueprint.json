@@ -258,6 +258,10 @@
       "schema": "PronunciationAttempt",
       "description": "Server-scored pronunciation practice attempts"
     },
+    "/pronunciationSentences/{sentenceId}": {
+      "schema": "PronunciationSentence",
+      "description": "Server-managed German pronunciation practice sentences (de-DE)"
+    },
     "/orders/{orderId}": {
       "schema": "Order",
       "description": "Tuition payment orders"

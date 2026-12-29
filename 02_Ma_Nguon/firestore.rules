@@ -82,6 +82,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /pronunciationSentences/{sentenceId} {
+      allow read, write: if false;
+    }
+
     match /honorStudents/{honorId} {
       allow read, write: if false;
     }

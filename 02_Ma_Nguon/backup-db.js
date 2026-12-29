@@ -43,6 +43,7 @@ const COLLECTIONS = [
   'submissions',
   'submissionAudio',
   'pronunciationAttempts',
+  'pronunciationSentences',
   'orders',
   'settings',
   'consultations',

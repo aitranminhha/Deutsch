@@ -175,6 +175,7 @@ export interface PronunciationSentence {
   text: string;
   meaning: string;
   tip: string;
+  order?: number;
 }
 
 export interface PronunciationWordResult {
